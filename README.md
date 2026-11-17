@@ -10,7 +10,8 @@ Semester project for *Grafika i GUI* (G2UI), Wrocław University of Science and 
 - [x] rPPG methods: GREEN, CHROM, POS (`rppg/methods.py`); head-motion-based method still missing
 - [ ] Fusion + evaluation (MAE, RMSE, Pearson r, Bland-Altman)
 - [ ] Multi-person tracking
-- [x] Eulerian Video Magnification (colour + motion) and a 3-panel demo video (`rppg/evm.py`, `rppg/demo.py`)
+- [x] Eulerian Video Magnification (colour + motion) and a 3-panel demo video — archived as a "wow"-effect
+  add-on, not required for heart-rate detection (`archive/evm.py`, `archive/demo.py`)
 - [ ] GUI (live preview, per-face BPM, signal plots, EVM view)
 
 ## Data pipeline
@@ -49,8 +50,8 @@ loading UBFC-rPPG, face/ROI detection, raw signal, filtering, GREEN/CHROM/POS wi
 behind each, frequency-domain BPM estimation checked against the reference sensor, and an
 Eulerian Video Magnification demo video.
 
-Progress figure: `%run scripts/progress_figure.py`.
-Demo video: `rppg.demo.make_demo_video(Config(), 'subject1')`.
+Progress figure (archived, superseded by the presentation notebook): `%run archive/progress_figure.py`.
+EVM demo video (archived, "wow"-effect add-on): `archive.demo.make_demo_video(Config(), 'subject1')`.
 
 ## Tests
 

@@ -5,16 +5,26 @@
 All panels show the same square crop around the face. The EVM frequency band is
 centred on the heart rate estimated FROM THE VIDEO (not from the reference), so
 the demo does not use information a real system would not have.
+
+Archived: this is a "wow"-effect add-on, not required for heart-rate detection itself.
+Kept outside rppg/ so it is not part of the core package the course grades. To use it
+again, move this file and evm.py back into rppg/ and restore the relative imports below.
 """
 import os
 import subprocess
+import sys
+from pathlib import Path
 
 import cv2
 import numpy as np
 
-from . import evm, roi, ubfc
-from .groundtruth import bandpass, hr_spectral
-from .pipeline import load_subject, resample_subject
+sys.path.insert(0, str(Path(__file__).resolve().parent))      # so "import evm" finds archive/evm.py
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # repo root, so "import rppg" works
+
+import evm
+from rppg import roi, ubfc
+from rppg.groundtruth import bandpass, hr_spectral
+from rppg.pipeline import load_subject, resample_subject
 
 
 def rolling_hr(res, cfg):

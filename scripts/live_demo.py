@@ -21,6 +21,10 @@ so this script only collects data and draws pictures.
 
 Note: the demo plots the raw (gamma-encoded) green mean, 0-255, because it is easier to
 read on screen. The notebooks use the linear-light version; both give the same pulse.
+
+Windows 3-6 (the plots) are matplotlib figures rendered off-screen and shown through
+cv2.imshow, same as the notebooks - no custom plotting code to learn here. Windows 1-2
+(the video + overlays) are drawn directly with OpenCV, since they annotate camera frames.
 """
 import argparse
 import sys
@@ -30,6 +34,9 @@ from functools import lru_cache
 from pathlib import Path
 
 import cv2
+import matplotlib
+matplotlib.use("Agg")                      # render off-screen; we show figures via cv2.imshow
+import matplotlib.pyplot as plt            # noqa: E402
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 from scipy.signal import detrend
@@ -53,10 +60,22 @@ SPEC_MAX_BPM = 240            # right edge of the spectrum plots
 FFT_LENGTH = 2 ** 14           # zero-padding of the FFT (same as groundtruth.hr_spectral)
 AGREE_BPM = 5.0               # regions "agree" if their peaks are within this many BPM
 
-# Colours are BGR (OpenCV order). Text colours go through the same order and are flipped when drawn.
+# Colours are BGR (OpenCV order) - used for windows 1-2, which draw on camera frames.
 ROI_COLORS = {"forehead": (60, 160, 255), "left_cheek": (255, 200, 60), "right_cheek": (200, 90, 255)}
 ROI_LABELS = {"forehead": "czoło", "left_cheek": "policzek L", "right_cheek": "policzek P"}  # L/P as seen in the image
-LIME, WHITE, GREY, RED, BAND = (80, 230, 120), (240, 240, 240), (150, 150, 150), (90, 90, 255), (200, 140, 60)
+LIME, WHITE, GREY, RED = (80, 230, 120), (240, 240, 240), (150, 150, 150), (90, 90, 255)
+
+
+def _bgr_to_hex(bgr):
+    """BGR 0-255 (OpenCV) -> '#rrggbb' (matplotlib), so windows 1-2 and 3-6 share one colour set."""
+    b, g, r = bgr
+    return f"#{r:02x}{g:02x}{b:02x}"
+
+
+# Same colours as above, for the matplotlib plots in windows 3-6 (which use a light background).
+ROI_COLORS_MPL = {name: _bgr_to_hex(c) for name, c in ROI_COLORS.items()}
+LIME_MPL, GREY_MPL, RED_MPL, BAND_MPL = _bgr_to_hex(LIME), _bgr_to_hex(GREY), _bgr_to_hex(RED), "#3c78b4"
+PLOT_DPI = 100
 
 
 # --- Text drawing (OpenCV fonts cannot draw Polish letters, Pillow can) ------
@@ -81,10 +100,6 @@ class Canvas:
         self.img = img
         self.texts = []
 
-    @classmethod
-    def blank(cls, w, h, bg=(26, 26, 26)):
-        return cls(np.full((h, w, 3), bg, np.uint8))
-
     def text(self, xy, text, size=14, color=WHITE, anchor="lt", outline=False):
         self.texts.append((xy, text, size, color, anchor, outline))
 
@@ -99,64 +114,34 @@ class Canvas:
         return cv2.cvtColor(np.asarray(pil), cv2.COLOR_RGB2BGR)
 
 
-class Panel:
-    """A plot area inside a Canvas. Converts data coordinates to pixels and draws on it."""
-
-    def __init__(self, canvas, rect, xlim, ylim):
-        self.c = canvas
-        self.x0, self.y0, self.x1, self.y1 = rect
-        self.xlim, self.ylim = xlim, ylim
-
-    def px(self, xs, ys):
-        xs, ys = np.asarray(xs, float), np.asarray(ys, float)
-        fx = (xs - self.xlim[0]) / (self.xlim[1] - self.xlim[0])
-        fy = (ys - self.ylim[0]) / (self.ylim[1] - self.ylim[0])
-        return self.x0 + fx * (self.x1 - self.x0), self.y1 - fy * (self.y1 - self.y0)
-
-    def frame(self):
-        cv2.rectangle(self.c.img, (self.x0, self.y0), (self.x1, self.y1), (90, 90, 90), 1)
-
-    def band(self, xa, xb, color, alpha=0.18):
-        """Shade the vertical strip between data x-values xa and xb."""
-        (pa, pb), _ = self.px([xa, xb], [0, 0])
-        pa, pb = int(max(self.x0, pa)), int(min(self.x1, pb))
-        if pb <= pa:
-            return
-        sub = self.c.img[self.y0:self.y1, pa:pb]
-        sub[:] = (sub * (1 - alpha) + np.array(color) * alpha).astype(np.uint8)
-
-    def line(self, xs, ys, color, thickness=1):
-        X, Y = self.px(xs, ys)
-        Y = np.clip(Y, self.y0, self.y1)
-        pts = np.round(np.stack([X, Y], axis=1)).astype(np.int32).reshape(-1, 1, 2)
-        cv2.polylines(self.c.img, [pts], False, color, thickness, cv2.LINE_AA)
-
-    def vline(self, x, color, thickness=1):
-        (X,), _ = self.px([x], [0])
-        cv2.line(self.c.img, (int(X), self.y0), (int(X), self.y1), color, thickness, cv2.LINE_AA)
-
-    def dot(self, x, y, color, r=4):
-        (X,), (Y,) = self.px([x], [y])
-        cv2.circle(self.c.img, (int(X), int(Y)), r, color, -1, cv2.LINE_AA)
-
-    def xticks(self, ticks, fmt="{:g}"):
-        for v in ticks:
-            (X,), _ = self.px([v], [0])
-            cv2.line(self.c.img, (int(X), self.y1), (int(X), self.y1 + 4), (120, 120, 120), 1)
-            self.c.text((int(X), self.y1 + 5), fmt.format(v), 11, GREY, "mt")
-
-    def ylabels(self, fmt="{:.1f}"):
-        self.c.text((self.x0 - 4, self.y0), fmt.format(self.ylim[1]), 11, GREY, "rt")
-        self.c.text((self.x0 - 4, self.y1), fmt.format(self.ylim[0]), 11, GREY, "rb")
+def fig_to_bgr(fig):
+    """Render a matplotlib figure off-screen to a BGR image array, for cv2.imshow."""
+    fig.canvas.draw()
+    rgba = np.asarray(fig.canvas.buffer_rgba())
+    bgr = cv2.cvtColor(rgba, cv2.COLOR_RGBA2BGR)
+    plt.close(fig)
+    return bgr
 
 
-def auto_ylim(arrays, pad=0.15):
-    lo = min(float(np.min(a)) for a in arrays)
-    hi = max(float(np.max(a)) for a in arrays)
-    if hi - lo < 1e-9:
-        lo, hi = lo - 1, hi + 1
-    margin = (hi - lo) * pad
-    return lo - margin, hi + margin
+def new_figure(width_px, height_px, title):
+    fig = plt.figure(figsize=(width_px / PLOT_DPI, height_px / PLOT_DPI), dpi=PLOT_DPI)
+    fig.suptitle(title, fontsize=12)
+    return fig
+
+
+def waiting_fig(fig, analyzer, cfg):
+    """'Collecting data' placeholder with a progress bar, shown until a full window exists."""
+    span = analyzer.span() if analyzer is not None else 0.0
+    ax = fig.add_axes([0.1, 0.35, 0.8, 0.3])
+    ax.axis("off")
+    ax.set_xlim(0, 1)
+    ax.set_ylim(0, 1)
+    ax.text(0.5, 0.85, "Zbieram dane…", ha="center", va="center", fontsize=15, transform=ax.transAxes)
+    ax.text(0.5, 0.55, f"{min(span, cfg.window_s):.1f} / {cfg.window_s:.0f} s",
+            ha="center", va="center", fontsize=10, color="gray", transform=ax.transAxes)
+    ax.barh(0.1, 1.0, height=0.12, color="0.85")
+    ax.barh(0.1, min(span / cfg.window_s, 1.0), height=0.12, color=LIME_MPL)
+    return fig_to_bgr(fig)
 
 
 # --- Signal processing -------------------------------------------------------
@@ -247,123 +232,92 @@ class Analyzer:
 
 
 # --- Drawing the six windows -------------------------------------------------
-def waiting(cv, analyzer, cfg):
-    """'Collecting data' message with a progress bar, shown until a full window exists."""
-    span = analyzer.span() if analyzer is not None else 0.0
-    cv.text((PLOT_W // 2, 170), "Zbieram dane…", 20, WHITE, "mm")
-    cv.text((PLOT_W // 2, 200), f"{min(span, cfg.window_s):.1f} / {cfg.window_s:.0f} s", 14, GREY, "mm")
-    x0, x1, y = 120, PLOT_W - 120, 225
-    cv2.rectangle(cv.img, (x0, y), (x1, y + 10), (90, 90, 90), 1)
-    done = int((x1 - x0) * min(span / cfg.window_s, 1.0))
-    cv2.rectangle(cv.img, (x0, y), (x0 + done, y + 10), LIME, -1)
-    return cv.render()
-
-
-def header(cv, title, subtitle):
-    cv.text((10, 8), title, 18)
-    cv.text((10, 33), subtitle, 12, GREY)
-
-
 def build_green_window(analyzer, cfg):
-    cv = Canvas.blank(PLOT_W, PLOT_H)
-    header(cv, "3 · Zielony kanał w czasie",
-           f"średnia zieleń (G, 0–255) wewnątrz każdego obszaru, ostatnie {cfg.window_s:.0f} s")
+    fig, axes = plt.subplots(len(roi.ROI_NAMES), 1, figsize=(PLOT_W / PLOT_DPI, PLOT_H / PLOT_DPI), dpi=PLOT_DPI)
+    fig.suptitle("3 · Zielony kanał w czasie", fontsize=12)
+    fig.text(0.5, 0.92, f"średnia zieleń (G, 0–255) wewnątrz każdego obszaru, ostatnie {cfg.window_s:.0f} s",
+             ha="center", fontsize=8, color="gray")
     time_s, green_trace = analyzer.recent()
     if time_s is None:
-        cv.text((PLOT_W // 2, 200), "czekam na twarz…", 18, GREY, "mm")
-        return cv.render()
+        for ax in axes:
+            ax.axis("off")
+        axes[len(axes) // 2].text(0.5, 0.5, "czekam na twarz…", ha="center", va="center",
+                                  fontsize=14, color="gray", transform=axes[len(axes) // 2].transAxes)
+        return fig_to_bgr(fig)
     relative_time_s = time_s - time_s[-1]
-    for i, name in enumerate(roi.ROI_NAMES):
-        y0 = 58 + i * 108
-        p = Panel(cv, (64, y0, PLOT_W - 16, y0 + 92), (-cfg.window_s, 0), auto_ylim([green_trace[:, i]]))
-        p.frame()
-        p.line(relative_time_s, green_trace[:, i], ROI_COLORS[name], 2)
-        p.ylabels()
-        cv.text((p.x0 + 6, p.y0 + 4), ROI_LABELS[name], 12, ROI_COLORS[name])
-        if i == len(roi.ROI_NAMES) - 1:
-            p.xticks(range(-int(cfg.window_s), 1, 2))
-    cv.text((PLOT_W // 2, PLOT_H - 14), "czas [s] (0 = teraz)", 12, GREY, "mm")
-    return cv.render()
+    for i, (ax, name) in enumerate(zip(axes, roi.ROI_NAMES)):
+        ax.plot(relative_time_s, green_trace[:, i], color=ROI_COLORS_MPL[name], lw=1.8)
+        ax.set_ylabel(ROI_LABELS[name], color=ROI_COLORS_MPL[name], fontsize=9)
+        ax.set_xlim(-cfg.window_s, 0)
+    axes[-1].set_xlabel("czas [s] (0 = teraz)", fontsize=9)
+    fig.subplots_adjust(top=0.85, bottom=0.12, hspace=0.5)
+    return fig_to_bgr(fig)
 
 
 def build_spectra_before_window(analysis, analyzer, cfg):
-    cv = Canvas.blank(PLOT_W, PLOT_H)
-    header(cv, "4 · Widmo FFT przed filtrem",
-           "FFT rozkłada sygnał na rytmy: im wyższy słupek, tym mocniejszy rytm")
+    fig = new_figure(PLOT_W, PLOT_H, "4 · Widmo FFT przed filtrem")
+    fig.text(0.5, 0.92, "FFT rozkłada sygnał na rytmy: im wyższy słupek, tym mocniejszy rytm",
+             ha="center", fontsize=8, color="gray")
     if analysis is None:
-        return waiting(cv, analyzer, cfg)
-    ymax = max(float(magnitude.max()) for _, magnitude in analysis["spectra_before"])
-    p = Panel(cv, (40, 64, PLOT_W - 16, 300), (0, SPEC_MAX_BPM), (0, ymax * 1.1))
-    p.band(cfg.heart_rate_min_bpm, cfg.heart_rate_max_bpm, BAND)
-    p.frame()
+        return waiting_fig(fig, analyzer, cfg)
+    ax = fig.add_axes([0.1, 0.32, 0.86, 0.5])
+    ax.axvspan(cfg.heart_rate_min_bpm, cfg.heart_rate_max_bpm, color=BAND_MPL, alpha=0.2,
+              label=f"pasmo {cfg.heart_rate_min_bpm:.0f}–{cfg.heart_rate_max_bpm:.0f} BPM")
     for name, (bpm_axis, magnitude) in zip(roi.ROI_NAMES, analysis["spectra_before"]):
-        p.line(bpm_axis, magnitude, ROI_COLORS[name], 2)
-    p.xticks(range(0, SPEC_MAX_BPM + 1, 30))
-    cv.text((PLOT_W // 2, 322), "częstotliwość w BPM (uderzenia na minutę = Hz × 60)", 12, GREY, "mm")
-    x = 40
-    for name in roi.ROI_NAMES:
-        cv.text((x, 342), "■ " + ROI_LABELS[name], 12, ROI_COLORS[name])
-        x += 120
-    cv.text((10, 366), f"Niebieskie tło = pasmo {cfg.heart_rate_min_bpm:.0f}–{cfg.heart_rate_max_bpm:.0f} BPM, "
-                      "które filtr przepuści.", 12)
-    cv.text((10, 384), "Wszystko poza tłem (dryf światła, szum) zostanie wycięte.", 12)
-    return cv.render()
+        ax.plot(bpm_axis, magnitude, color=ROI_COLORS_MPL[name], lw=1.5, label=ROI_LABELS[name])
+    ax.set_xlim(0, SPEC_MAX_BPM)
+    ax.set_xlabel("częstotliwość w BPM (uderzenia na minutę = Hz × 60)", fontsize=9)
+    ax.legend(loc="upper right", fontsize=7)
+    fig.text(0.05, 0.16, f"Niebieskie tło = pasmo {cfg.heart_rate_min_bpm:.0f}–{cfg.heart_rate_max_bpm:.0f} BPM, "
+                        "które filtr przepuści.", fontsize=9)
+    fig.text(0.05, 0.08, "Wszystko poza tłem (dryf światła, szum) zostanie wycięte.", fontsize=9)
+    return fig_to_bgr(fig)
 
 
 def build_filter_window(analysis, analyzer, cfg):
-    cv = Canvas.blank(PLOT_W, PLOT_H)
-    header(cv, f"5 · Filtr Butterwortha {cfg.heart_rate_min_bpm / 60:.1f}–{cfg.heart_rate_max_bpm / 60:.1f} Hz: "
-               "przed i po",
-           "średnia z trzech obszarów, po usunięciu trendu")
+    fig = new_figure(PLOT_W, PLOT_H, f"5 · Filtr Butterwortha {cfg.heart_rate_min_bpm / 60:.1f}"
+                                     f"–{cfg.heart_rate_max_bpm / 60:.1f} Hz: przed i po")
+    fig.text(0.5, 0.92, "średnia z trzech obszarów, po usunięciu trendu",
+             ha="center", fontsize=8, color="gray")
     if analysis is None:
-        return waiting(cv, analyzer, cfg)
+        return waiting_fig(fig, analyzer, cfg)
+    top = fig.add_axes([0.12, 0.56, 0.84, 0.3])
+    bot = fig.add_axes([0.12, 0.3, 0.84, 0.18])
     time_s = analysis["time_s"]
-    lim = float(np.abs(analysis["mean_detrended"]).max()) * 1.15
-    top = Panel(cv, (64, 58, PLOT_W - 16, 210), (-cfg.window_s, 0), (-lim, lim))
-    top.frame()
-    top.line(time_s, analysis["mean_detrended"], GREY, 1)
-    top.line(time_s, analysis["mean_filtered"], LIME, 2)
-    top.ylabels("{:+.2f}")
-    cv.text((top.x0 + 6, top.y0 + 4), "szary = przed filtrem", 12, GREY)
-    cv.text((top.x0 + 6, top.y0 + 20), "zielony = po filtrze (czysty puls)", 12, LIME)
+    top.plot(time_s, analysis["mean_detrended"], color=GREY_MPL, lw=1, label="przed filtrem")
+    top.plot(time_s, analysis["mean_filtered"], color=LIME_MPL, lw=2, label="po filtrze (czysty puls)")
+    top.set_xlim(-cfg.window_s, 0)
+    top.legend(loc="upper right", fontsize=7)
     removed = analysis["mean_detrended"] - analysis["mean_filtered"]
-    lim2 = max(float(np.abs(removed).max()) * 1.15, 1e-6)
-    bot = Panel(cv, (64, 240, PLOT_W - 16, 340), (-cfg.window_s, 0), (-lim2, lim2))
-    bot.frame()
-    bot.line(time_s, removed, RED, 1)
-    bot.ylabels("{:+.2f}")
-    bot.xticks(range(-int(cfg.window_s), 1, 2))
-    cv.text((bot.x0 + 6, bot.y0 + 4), "czerwony = to, co filtr wyciął", 12, RED)
-    cv.text((PLOT_W // 2, 366), "czas [s] (0 = teraz)", 12, GREY, "mm")
-    cv.text((10, 384), "Szary minus zielony = czerwony: wolne zmiany światła i szybki szum.", 12)
-    return cv.render()
+    bot.plot(time_s, removed, color=RED_MPL, lw=1, label="to, co filtr wyciął")
+    bot.set_xlim(-cfg.window_s, 0)
+    bot.set_xlabel("czas [s] (0 = teraz)", fontsize=9)
+    bot.legend(loc="upper right", fontsize=7)
+    fig.text(0.05, 0.12, "Szary minus zielony = czerwony: wolne zmiany światła i szybki szum.", fontsize=9)
+    return fig_to_bgr(fig)
 
 
 def build_spectra_after_window(analysis, analyzer, cfg):
-    cv = Canvas.blank(PLOT_W, PLOT6_H)
-    header(cv, "6 · Widmo FFT po filtrze i wynik", "każdy obszar osobno + średnia z trzech (biała)")
+    fig = new_figure(PLOT_W, PLOT6_H, "6 · Widmo FFT po filtrze i wynik")
     if analysis is None:
-        return waiting(cv, analyzer, cfg)
+        return waiting_fig(fig, analyzer, cfg)
     heart_rate_bpm = analysis["heart_rate_bpm"]
-    cv.text((PLOT_W - 12, 6), f"{heart_rate_bpm:.0f} BPM", 40, LIME, "rt")
-    ymax = max(float(magnitude.max()) for _, magnitude in analysis["spectra_after"] + [analysis["mean_spectrum"]])
-    p = Panel(cv, (40, 70, PLOT_W - 16, 330), (0, SPEC_MAX_BPM), (0, ymax * 1.15))
-    p.band(cfg.heart_rate_min_bpm, cfg.heart_rate_max_bpm, BAND)
-    p.frame()
+    fig.text(0.98, 0.95, f"{heart_rate_bpm:.0f} BPM", ha="right", va="top",
+             fontsize=24, color=LIME_MPL, fontweight="bold")
+    ax = fig.add_axes([0.1, 0.42, 0.86, 0.42])
+    ax.axvspan(cfg.heart_rate_min_bpm, cfg.heart_rate_max_bpm, color=BAND_MPL, alpha=0.2)
     for name, (bpm_axis, magnitude), peak in zip(roi.ROI_NAMES, analysis["spectra_after"],
                                                  analysis["roi_peak_bpm_list"]):
-        p.line(bpm_axis, magnitude, ROI_COLORS[name], 1)
-        p.dot(peak, float(np.interp(peak, bpm_axis, magnitude)), ROI_COLORS[name])
-    p.line(*analysis["mean_spectrum"], WHITE, 2)
-    p.vline(heart_rate_bpm, LIME, 1)
-    cv.text((int(p.px([heart_rate_bpm], [0])[0][0]) + 6, p.y0 + 4),
-            f"{heart_rate_bpm:.1f} BPM = {heart_rate_bpm / 60:.2f} Hz", 12, LIME)
-    p.xticks(range(0, SPEC_MAX_BPM + 1, 30))
-    cv.text((PLOT_W // 2, 352), "częstotliwość w BPM", 12, GREY, "mm")
+        ax.plot(bpm_axis, magnitude, color=ROI_COLORS_MPL[name], lw=1, label=ROI_LABELS[name])
+        ax.plot(peak, np.interp(peak, bpm_axis, magnitude), "o", color=ROI_COLORS_MPL[name])
+    ax.plot(*analysis["mean_spectrum"], color="black", lw=2, label="średnia z trzech")
+    ax.axvline(heart_rate_bpm, color=LIME_MPL, lw=1.5)
+    ax.set_xlim(0, SPEC_MAX_BPM)
+    ax.set_xlabel("częstotliwość w BPM", fontsize=9)
+    ax.legend(loc="upper right", fontsize=7)
     roi_peak_bpm_list = analysis["roi_peak_bpm_list"]
     peaks_agree = max(roi_peak_bpm_list) - min(roi_peak_bpm_list) <= AGREE_BPM
     lines = [
-        "Cienkie krzywe = jeden obszar po filtrze, biała = średnia z trzech.",
         f"Tętno = częstotliwość najwyższego szczytu w paśmie "
         f"{cfg.heart_rate_min_bpm:.0f}–{cfg.heart_rate_max_bpm:.0f} BPM.",
         f"Ten szczyt jest {analysis['peak_prominence_ratio']:.1f}× wyższy niż typowy poziom w paśmie.",
@@ -375,9 +329,9 @@ def build_spectra_after_window(analysis, analyzer, cfg):
         lines.append(f"Uwaga: tylko {analysis['valid_fraction'] * 100:.0f}% próbek zmierzonych "
                      "(reszta dorysowana).")
     for i, line_text in enumerate(lines):
-        cv.text((10, 372 + i * 17), line_text, 12,
-               RED if "NIEZGODNE" in line_text or line_text.startswith("Uwaga") else WHITE)
-    return cv.render()
+        color = "red" if "NIEZGODNE" in line_text or line_text.startswith("Uwaga") else "black"
+        fig.text(0.05, 0.15 - i * 0.045, line_text, fontsize=9, color=color)
+    return fig_to_bgr(fig)
 
 
 def build_landmarks_window(frame_bgr, landmarks_px, used_landmark_indices, status):

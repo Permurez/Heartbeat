@@ -1,6 +1,12 @@
+# Archived along with evm.py (see its docstring). Not collected by the active test suite
+# (pytest.ini restricts collection to tests/); run directly with: pytest archive/test_evm.py
+import sys
+from pathlib import Path
+
 import numpy as np
 
-from rppg.evm import collapse, laplacian_pyramid, magnify_color, magnify_motion
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from evm import collapse, laplacian_pyramid, magnify_color, magnify_motion
 
 SAMPLE_RATE_HZ = 30.0
 

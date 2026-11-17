@@ -1,7 +1,15 @@
+# Archived along with demo.py (see its docstring). Not collected by the active test suite
+# (pytest.ini restricts collection to tests/); run directly with: pytest archive/test_demo.py
 import os
 import subprocess
+import sys
+from pathlib import Path
 
-from rppg import Config, demo, pipeline, roi
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tests"))
+
+import demo
+from rppg import Config, pipeline, roi
 from test_pipeline_synthetic import FakeLandmarker, make_dataset
 
 
