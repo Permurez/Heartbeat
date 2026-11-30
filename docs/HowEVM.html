@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Jak EVM pokazuje puls</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #eef1f4; --card: #ffffff; --ink: #16202a; --text: #3d4752; --muted: #6b7580;
+    --red: #c8243a; --green: #2e8b57; --green-soft: #e3f1e8; --line: #c9d0d7; --skin: #e8c4a6;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1920px; height: 1080px; background: var(--bg); overflow: hidden; }
+  body { font-family: Inter, sans-serif; color: var(--text); }
+  .page { display: grid; grid-template-columns: 500px 1fr; gap: 40px; padding: 56px 56px 48px; height: 100%; }
+  h1 { font-family: "Space Grotesk", sans-serif; font-weight: 700; color: var(--ink); font-size: 74px; line-height: 1.02; letter-spacing: -1px; }
+  h1 .red { color: var(--red); }
+  .lead { font-size: 20px; line-height: 1.5; margin-top: 20px; color: var(--text); }
+  .left { display: flex; flex-direction: column; }
+  .why { background: var(--card); border-radius: 18px; padding: 26px 28px; margin-top: 30px; }
+  h2 { font-family: "Space Grotesk", sans-serif; font-weight: 700; color: var(--ink); font-size: 28px; }
+  .why p { font-size: 16.5px; line-height: 1.55; margin-top: 12px; }
+  .why b { color: var(--ink); }
+  .footer { margin-top: auto; padding-top: 16px; border-top: 2px solid var(--line); font-size: 14px; white-space: nowrap; color: var(--muted); }
+  .footer a { color: var(--red); }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr); gap: 22px; }
+  .card { background: var(--card); border-radius: 18px; padding: 22px 24px; display: flex; flex-direction: column; }
+  .head { display: flex; align-items: center; gap: 14px; }
+  .num { width: 34px; height: 34px; border-radius: 50%; background: var(--ink); color: #fff; font-family: "Space Grotesk"; font-weight: 700; font-size: 18px; display: grid; place-items: center; flex: none; }
+  h3 { font-family: "Space Grotesk", sans-serif; font-weight: 700; color: var(--ink); font-size: 23px; }
+  .fig { height: 108px; display: flex; align-items: center; justify-content: center; margin: 10px 0 8px; }
+  .card p { font-size: 15.2px; line-height: 1.5; }
+  .card p b { color: var(--ink); }
+  .card.result { background: var(--ink); }
+  .card.result h3, .card.result p, .card.result p b { color: #fff; }
+  .card.result .num { background: var(--red); }
+  svg text { font-family: Inter, sans-serif; }
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="left">
+    <h1>Jak kamera<br><span class="red">pokazuje</span> puls</h1>
+    <p class="lead">Eulerian Video Magnification (EVM) na żywo: zamiast samej liczby BPM widać, jak twarz
+      czerwienieje i „kiwa się” w rytm serca. 9 kroków na każdą klatkę.</p>
+    <svg width="440" height="90" viewBox="0 0 440 90" style="margin-top:26px">
+      <path d="M0 70 H40 l14 -55 l12 55 l10 -18 l10 18 H140 l14 -55 l12 55 l10 -18 l10 18 H240 l14 -55 l12 55 l10 -18 l10 18 H340 l14 -55 l12 55 l10 -18 l10 18 H440" fill="none" stroke="#c8243a" stroke-width="4" stroke-linejoin="round"/>
+    </svg>
+
+    <div class="why">
+      <h2>Dlaczego gołym okiem tego nie widać?</h2>
+      <svg width="444" height="150" viewBox="0 0 444 150" style="margin-top:14px">
+        <text x="6" y="16" font-size="13" fill="#3d4752" font-weight="600">zmiana koloru skóry przy uderzeniu serca</text>
+        <text x="6" y="48" font-size="13" fill="#6b7580">bez EVM</text>
+        <rect x="90" y="36" width="2" height="16" fill="#c8243a"/>
+        <text x="100" y="48" font-size="13" fill="#c8243a" font-weight="600">0,4 / 255</text>
+        <line x1="90" y1="62" x2="440" y2="62" stroke="#c9d0d7" stroke-dasharray="4 4"/>
+        <rect x="90" y="66" width="7" height="10" fill="#6b7580" opacity=".35"/>
+        <text x="104" y="76" font-size="12" fill="#6b7580">próg, od którego oko coś zauważa (~2–3 / 255)</text>
+        <text x="6" y="110" font-size="13" fill="#6b7580">z EVM ×80</text>
+        <rect x="90" y="96" width="250" height="20" rx="3" fill="#c8243a"/>
+        <text x="350" y="111" font-size="13" fill="#c8243a" font-weight="600">~25 / 255</text>
+        <text x="6" y="142" font-size="12" fill="#6b7580">(sprawdzone na nagraniu testowym z wszytym pulsem 72 BPM)</text>
+      </svg>
+      <p>Krew pochłania światło, więc przy każdym uderzeniu skóra na chwilę lekko ciemnieje w zieleni.
+        To <b>ułamek jednego poziomu jasności</b> — kamera to rejestruje, oko nie. EVM nie wymyśla
+        nowego obrazu: <b>wyciąga z wideo tylko ten rytm i go mnoży</b>.</p>
+      <p>Pomysł: Wu i in., <i>Eulerian Video Magnification</i>, SIGGRAPH 2012 (MIT). Tu: wersja
+        działająca na żywo, klatka po klatce.</p>
+    </div>
+
+    <div class="footer">Grafika i GUI · Politechnika Wrocławska · <a>github.com/Permurez/Heartbeat</a></div>
+  </div>
+
+  <div class="grid">
+    <!-- 1 -->
+    <div class="card">
+      <div class="head"><div class="num">1</div><h3>Obraz z kamery</h3></div>
+      <div class="fig">
+        <svg width="300" height="100" viewBox="0 0 300 100">
+          <rect x="30" y="30" width="44" height="32" rx="6" fill="none" stroke="#16202a" stroke-width="3"/>
+          <circle cx="52" cy="46" r="9" fill="none" stroke="#16202a" stroke-width="3"/>
+          <rect x="40" y="24" width="14" height="7" rx="2" fill="#16202a"/>
+          <path d="M84 46 H106" stroke="#16202a" stroke-width="2.5"/><path d="M104 40 L114 46 L104 52z" fill="#16202a"/>
+          <rect x="132" y="8" width="104" height="78" rx="4" fill="#f4f6f8" stroke="#c9d0d7"/>
+          <rect x="124" y="14" width="104" height="78" rx="4" fill="#fff" stroke="#16202a" stroke-width="2"/>
+          <ellipse cx="176" cy="48" rx="20" ry="25" fill="#e8c4a6"/>
+          <path d="M150 92 q26 -22 52 0" fill="#e8c4a6"/>
+          <text x="246" y="46" font-size="15" font-weight="700" fill="#16202a">30</text>
+          <text x="246" y="64" font-size="12" fill="#6b7580">kl./s</text>
+          
+        </svg>
+      </div>
+      <p>Ta sama kamerka i ten sam kod co w demie tętna. 640×480 przy 30 kl./s. Każda klatka
+        przechodzi przez kroki 2–8 w <b>~8 ms</b>, więc kamera nie zwalnia.</p>
+    </div>
+    <!-- 2 -->
+    <div class="card">
+      <div class="head"><div class="num">2</div><h3>Maska skóry</h3></div>
+      <div class="fig">
+        <svg width="300" height="104" viewBox="0 0 300 104">
+          <defs><filter id="f"><feGaussianBlur stdDeviation="3"/></filter></defs>
+          <ellipse cx="110" cy="52" rx="38" ry="48" fill="#e8c4a6"/>
+          <ellipse cx="110" cy="54" rx="32" ry="42" fill="#2e8b57" opacity=".35" filter="url(#f)"/>
+          <ellipse cx="96" cy="42" rx="8" ry="4" fill="#fff" stroke="#16202a" stroke-width="1.5"/>
+          <ellipse cx="124" cy="42" rx="8" ry="4" fill="#fff" stroke="#16202a" stroke-width="1.5"/>
+          <path d="M98 76 q12 8 24 0" fill="#fff" stroke="#16202a" stroke-width="1.5"/>
+          <path d="M150 30 H180" stroke="#16202a"/><text x="186" y="34" font-size="13" fill="#2e8b57" font-weight="600">wzmacniamy</text>
+          <path d="M134 42 H180" stroke="#16202a"/><text x="186" y="56" font-size="13" fill="#6b7580">oczy i usta</text>
+          <text x="186" y="72" font-size="13" fill="#6b7580">pomijamy:</text>
+          <text x="186" y="88" font-size="13" fill="#6b7580">mruganie = ruch</text>
+        </svg>
+      </div>
+      <p>MediaPipe daje 478 punktów twarzy. Z nich: owal twarzy <b>minus oczy i usta</b>, z miękkimi
+        brzegami. Tło i włosy nie dostają wzmocnienia, więc szum kamery tam nie „zakwitnie”.</p>
+    </div>
+    <!-- 3 -->
+    <div class="card">
+      <div class="head"><div class="num">3</div><h3>Rozmycie: piramida Gaussa</h3></div>
+      <div class="fig">
+        <svg width="320" height="104" viewBox="0 0 320 104">
+          <rect x="6" y="14" width="96" height="72" fill="#e8c4a6" stroke="#16202a"/>
+          <g stroke="#fff" stroke-width=".6" opacity=".7">
+            <path d="M6 26 H102 M6 38 H102 M6 50 H102 M6 62 H102 M6 74 H102 M18 14 V86 M30 14 V86 M42 14 V86 M54 14 V86 M66 14 V86 M78 14 V86 M90 14 V86"/>
+          </g>
+          <rect x="122" y="32" width="48" height="36" fill="#e3b493" stroke="#16202a"/>
+          <rect x="190" y="41" width="24" height="18" fill="#dba786" stroke="#16202a"/>
+          <rect x="232" y="45" width="12" height="9" fill="#d49d7c" stroke="#16202a"/>
+          <rect x="262" y="47" width="6" height="5" fill="#cc9474" stroke="#16202a"/>
+          <text x="6" y="102" font-size="12" fill="#6b7580">640×480</text>
+          <text x="236" y="80" font-size="12" fill="#16202a" font-weight="700">40×30</text>
+          <text x="128" y="96" font-size="12" fill="#6b7580">4 × (rozmyj, zmniejsz 2×)</text>
+        </svg>
+      </div>
+      <p>Szum pikseli jest „ziarnisty”, a puls zmienia kolor całego policzka naraz. Po mocnym
+        rozmyciu i zmniejszeniu <b>szum się uśrednia, puls zostaje</b> — i liczymy 256× mniej.</p>
+    </div>
+    <!-- 4 -->
+    <div class="card">
+      <div class="head"><div class="num">4</div><h3>Każdy piksel to sygnał</h3></div>
+      <div class="fig">
+        <svg width="320" height="104" viewBox="0 0 320 104">
+          <g fill="#e3b493" stroke="#fff">
+            <rect x="10" y="20" width="16" height="16"/><rect x="26" y="20" width="16" height="16"/><rect x="42" y="20" width="16" height="16"/>
+            <rect x="10" y="36" width="16" height="16"/><rect x="26" y="36" width="16" height="16" fill="#c8243a"/><rect x="42" y="36" width="16" height="16"/>
+            <rect x="10" y="52" width="16" height="16"/><rect x="26" y="52" width="16" height="16"/><rect x="42" y="52" width="16" height="16"/>
+          </g>
+          <path d="M66 44 H92" stroke="#16202a" stroke-width="2"/><path d="M90 38 L100 44 L90 50z" fill="#16202a"/>
+          <line x1="108" y1="80" x2="310" y2="80" stroke="#c9d0d7"/>
+          <text x="290" y="96" font-size="12" fill="#6b7580">czas</text>
+          <path d="M108 46 C118 30 126 64 136 50 C146 30 154 68 166 44 C176 26 184 66 196 52 C206 34 214 70 226 42 C236 28 244 62 256 50 C266 34 276 64 288 46 C296 34 302 50 310 44" fill="none" stroke="#c8243a" stroke-width="2.5"/>
+          <text x="110" y="18" font-size="12" fill="#6b7580">jasność jednego małego piksela</text>
+        </svg>
+      </div>
+      <p>Nie śledzimy twarzy ani ruchu („eulerowsko”: patrzymy na stałe miejsca obrazu).
+        Każdy z <b>40×30×3 = 3600</b> małych pikseli to osobny wykres jasności w czasie.</p>
+    </div>
+    <!-- 5 -->
+    <div class="card">
+      <div class="head"><div class="num">5</div><h3>Filtr pasmowy na żywo</h3></div>
+      <div class="fig">
+        <svg width="320" height="104" viewBox="0 0 320 104">
+          <rect x="128" y="20" width="64" height="62" fill="#e3f1e8"/>
+          <path d="M20 82 H112 C122 82 122 22 134 22 H186 C198 22 198 82 208 82 H300" fill="none" stroke="#2e8b57" stroke-width="2.5"/>
+          <line x1="20" y1="82" x2="300" y2="82" stroke="#16202a"/>
+          <text x="134" y="16" font-size="12" fill="#2e8b57" font-weight="600">tętno ±15</text>
+          <text x="140" y="98" font-size="12" fill="#16202a">72 BPM</text>
+          <text x="24" y="66" font-size="12" fill="#6b7580">światło,</text><text x="24" y="78" font-size="12" fill="#6b7580">oddech</text>
+          <text x="232" y="66" font-size="12" fill="#6b7580">szum</text>
+          <text x="264" y="98" font-size="12" fill="#6b7580">BPM</text>
+        </svg>
+      </div>
+      <p>Butterworth <b>przyczynowy</b>: zna tylko przeszłość (pamięta kilka ostatnich próbek —
+        „stan filtra”), bo przyszłych klatek jeszcze nie ma. Środek pasma = <b>tętno zmierzone przez rPPG</b>, co 0,5 s.</p>
+    </div>
+    <!-- 6 -->
+    <div class="card">
+      <div class="head"><div class="num">6</div><h3>Wzmocnienie: rumieniec</h3></div>
+      <div class="fig">
+        <svg width="320" height="104" viewBox="0 0 320 104">
+          <path d="M10 52 C20 48 26 56 36 52 C46 48 52 56 62 52 C72 48 78 56 88 52 C98 48 104 56 114 52" fill="none" stroke="#c8243a" stroke-width="2"/>
+          <text x="128" y="58" font-size="20" font-weight="700" fill="#16202a">× 80</text>
+          <path d="M190 52 C200 8 210 96 220 52 C230 8 240 96 250 52 C260 8 270 96 280 52 C290 8 300 96 310 52" fill="none" stroke="#c8243a" stroke-width="3"/>
+          <text x="20" y="90" font-size="12" fill="#6b7580">0,4 poziomu</text>
+          <text x="220" y="102" font-size="12" fill="#6b7580">~25 poziomów</text>
+        </svg>
+      </div>
+      <p>Wynik filtra to „warstwa pulsu”. Mnożymy ją ×80 i pokazujemy jak oko czyta twarz:
+        <b>więcej krwi = czerwieńsza, mniej = bledsza</b>. Miękki limit (tanh) nie daje przesadzić.</p>
+    </div>
+    <!-- 7 -->
+    <div class="card">
+      <div class="head"><div class="num">7</div><h3>Tylko w bezruchu</h3></div>
+      <div class="fig">
+        <svg width="320" height="104" viewBox="0 0 320 104">
+          <line x1="30" y1="84" x2="300" y2="84" stroke="#16202a"/>
+          <line x1="30" y1="84" x2="30" y2="10" stroke="#16202a"/>
+          <path d="M30 20 H110 L190 84 H300" fill="none" stroke="#2e8b57" stroke-width="3"/>
+          <text x="36" y="16" font-size="12" fill="#2e8b57" font-weight="600">pełne wzmocnienie</text>
+          <text x="200" y="76" font-size="12" fill="#c8243a" font-weight="600">0,4 → wyciszone</text>
+          <text x="96" y="100" font-size="12" fill="#6b7580">prędkość głowy (szer. twarzy / s)</text>
+          <text x="80" y="36" font-size="11" fill="#6b7580">0,15</text>
+        </svg>
+      </div>
+      <p>Ruch głowy przesuwa krawędzie, a to też zmiana jasności w paśmie: EVM zamieniłby ją
+        w migające plamy. Dlatego <b>przy ruchu wzmocnienie płynnie spada do zera</b> i ekran mówi „ruch”.</p>
+    </div>
+    <!-- 8 -->
+    <div class="card">
+      <div class="head"><div class="num">8</div><h3>Drugi tryb: ruch ×20</h3></div>
+      <div class="fig">
+        <svg width="300" height="104" viewBox="0 0 300 104">
+          <ellipse cx="60" cy="54" rx="26" ry="34" fill="#e8c4a6"/>
+          <path d="M60 10 v8 M60 90 v8" stroke="#16202a" stroke-width="1.5"/>
+          <text x="20" y="102" font-size="12" fill="#6b7580">0,3 px</text>
+          <text x="104" y="60" font-size="20" font-weight="700" fill="#16202a">→</text>
+          <ellipse cx="196" cy="48" rx="26" ry="34" fill="#e8c4a6" opacity=".45"/>
+          <ellipse cx="196" cy="60" rx="26" ry="34" fill="#e8c4a6"/>
+          <path d="M240 34 v42" stroke="#c8243a" stroke-width="2.5"/>
+          <path d="M234 40 L240 30 L246 40z M234 70 L240 80 L246 70z" fill="#c8243a"/>
+          <text x="166" y="102" font-size="12" fill="#c8243a" font-weight="600">~5 px: widać</text>
+        </svg>
+      </div>
+      <p>Każde uderzenie serca lekko <b>kiwa głową</b> (krew wpycha się do tętnic szyi).
+        Piramida Laplace'a dzieli jasność na krawędzie różnej wielkości, ten sam filtr, ×20 i
+        głowa wyraźnie się buja. Klawisz T: kolor / ruch / oba.</p>
+    </div>
+    <!-- 9 -->
+    <div class="card result">
+      <div class="head"><div class="num">9</div><h3>Obraz to nie pomiar</h3></div>
+      <div class="fig">
+        <svg width="320" height="104" viewBox="0 0 320 104">
+          <path d="M6 60 C16 30 26 90 36 60 C46 30 56 90 66 60 C76 30 86 90 96 60 C106 30 116 90 126 60 C136 30 146 90 156 60 C166 30 176 90 180 60" fill="none" stroke="#ff6b7d" stroke-width="3"/>
+          <text x="196" y="70" font-size="28" font-weight="700" fill="#ff6b7d" font-family="Space Grotesk">72 BPM</text>
+          <text x="6" y="102" font-size="12" fill="#c9d0d7">linia pulsu z EVM</text>
+          <text x="198" y="94" font-size="12" fill="#c9d0d7">liczy rPPG</text>
+        </svg>
+      </div>
+      <p>Pod obrazem: linia pulsu (średnia z kroku 6 po masce). <b>Liczbę BPM zawsze liczy
+        rPPG</b> (FFT, najwyższy pik). EVM tylko <b>pokazuje</b>, co ten pomiar widzi.</p>
+    </div>
+  </div>
+</div>
+</body>
+</html>
