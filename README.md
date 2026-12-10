@@ -15,6 +15,11 @@ Semester project for *Grafika i GUI* (G2UI), Wrocław University of Science and 
 - [x] Live EVM demo (`./evm.sh`, `scripts/live_evm.py`): the face flushes and pales (colour x80) and
   visibly nods (motion x20) with every heartbeat; band centred on the rPPG heart rate, skin / head
   masks, boost faded out during voluntary head motion
+- [x] EVM and heart rate from the back and the side of the head (`./evm_head.sh`,
+  `scripts/live_evm_head.py`, `rppg/head.py`): no face mesh needed; head tracked with optical flow,
+  pulse from the head's ballistocardiographic jolt (PCA of ~150 tracked points) and from the visible
+  skin (neck, ears, cheek, POS), the clearer one wins. Tested on synthetic clips only
+  (`scripts/make_head_clips.py`): the repo has no real recordings of these views
 - [ ] GUI (live preview, per-face BPM, signal plots, EVM view)
 
 ## Data pipeline
@@ -79,6 +84,44 @@ Bottom: the amplified pulse averaged over the skin and the heart rate from the r
 
 The EVM picture is a visualisation, not a measurement: the heart rate shown always comes from the
 rPPG pipeline. Keys: SPACE pause, T mode, C blush / true colours, +/- gain, B auto band, M mask, Q quit.
+
+## EVM from the back and the side of the head
+
+```
+./evm_head.sh                    # camera 0, back of the head: mark the head with the mouse, ENTER
+./evm_head.sh 0 bok              # side of the head (profile)
+.venv/bin/python scripts/live_evm_head.py --view tyl --source clip.mp4 --box 200,75,240,260 \
+    --record evm_tyl.mp4 --summary evm_tyl.png --no-window      # render to files
+```
+
+The face demo needs MediaPipe's face mesh, which fails on a profile and finds nothing on the back of
+a head. `rppg/head.py` works on any view:
+
+- **tracking**: the head is marked once; ~150 corner points on it (hair, ear, jaw) are followed with
+  pyramidal Lucas-Kanade optical flow and a forward-backward check; the head box moves with their
+  median shift.
+- **motion signal** (ballistocardiography, Balakrishnan et al., CVPR 2013): every heartbeat jolts the
+  head by ~0.1-0.5 px. The points' vertical paths are band-passed (order-5 Butterworth, 42-180 BPM,
+  with 1 s of extra signal for the filter to settle: breathing moves the head 5-10x more), the 25 %
+  that jump the most dropped, and PCA finds the shared rhythm. The component chosen is the one that
+  is periodic *and* moves all points the same way: the tracker's own pixel-grid ripples (breathing
+  harmonics at 2x, 3x, 4x its rate) are periodic too, but in a different phase for every point.
+- **colour signal**: skin found with a YCrCb rule (with a minimum brightness, so brown hair is left
+  out) in a region placed by the view: from the back the neck below the head and the ears; from the
+  side the cheek, temple, ear and jaw. POS method on its mean colour.
+- **fusion**: the signal with the larger share of power at its peak and harmonic wins; both clear and
+  within 7.5 BPM: weighted average. Below 0.5 the result is shown as uncertain (pulse-free test clips
+  reach at most 0.41).
+
+On screen: left the tracked head, points and skin; right EVM (colour x80 on the skin, motion x20 on
+the head, band centred on the measured heart rate); bottom both signals, their quality and the result.
+`--summary` (key S) saves a picture: EVM at the top and bottom of a beat, where they differ, both
+signals and their spectra.
+
+There are no real recordings of these views in the repo (UBFC-rPPG films faces from the front), so
+`scripts/make_head_clips.py` renders synthetic ones with a known pulse (colour 0.35 levels, jolt
+0.25 px, breathing, sway, camera noise, codec): `pytest tests/test_head.py` and the demo run on
+them. They test the code, not real heads; a real recording is still needed.
 
 ## Tests
 
