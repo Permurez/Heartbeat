@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<title>Puls z tyłu i z boku głowy</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #eef1f4; --card: #ffffff; --ink: #16202a; --text: #3d4752; --muted: #6b7580;
+    --red: #c8243a; --green: #2e8b57; --green-soft: #e3f1e8; --line: #c9d0d7; --skin: #e8c4a6;
+    --hair: #4a3628; --blue: #3d8bd9;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1920px; height: 1080px; background: var(--bg); overflow: hidden; }
+  body { font-family: Inter, sans-serif; color: var(--text); }
+  .page { display: grid; grid-template-columns: 500px 1fr; gap: 40px; padding: 56px 56px 48px; height: 100%; }
+  h1 { font-family: "Space Grotesk", sans-serif; font-weight: 700; color: var(--ink); font-size: 74px; line-height: 1.02; letter-spacing: -1px; }
+  h1 .red { color: var(--red); }
+  .lead { font-size: 20px; line-height: 1.5; margin-top: 20px; color: var(--text); }
+  .left { display: flex; flex-direction: column; }
+  .why { background: var(--card); border-radius: 18px; padding: 24px 28px; margin-top: 18px; }
+  h2 { font-family: "Space Grotesk", sans-serif; font-weight: 700; color: var(--ink); font-size: 28px; }
+  .why p { font-size: 16.5px; line-height: 1.55; margin-top: 12px; }
+  .why b { color: var(--ink); }
+  .footer { margin-top: auto; padding-top: 16px; border-top: 2px solid var(--line); font-size: 14px; white-space: nowrap; color: var(--muted); }
+  .footer a { color: var(--red); }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr); gap: 22px; }
+  .card { background: var(--card); border-radius: 18px; padding: 22px 24px; display: flex; flex-direction: column; }
+  .head { display: flex; align-items: center; gap: 14px; }
+  .num { width: 34px; height: 34px; border-radius: 50%; background: var(--ink); color: #fff; font-family: "Space Grotesk"; font-weight: 700; font-size: 18px; display: grid; place-items: center; flex: none; }
+  h3 { font-family: "Space Grotesk", sans-serif; font-weight: 700; color: var(--ink); font-size: 23px; }
+  .fig { height: 108px; display: flex; align-items: center; justify-content: center; margin: 10px 0 8px; }
+  .card p { font-size: 15.2px; line-height: 1.5; }
+  .card p b { color: var(--ink); }
+  .card.result { background: var(--ink); }
+  .card.result h3, .card.result p, .card.result p b { color: #fff; }
+  .card.result .num { background: var(--red); }
+  svg text { font-family: Inter, sans-serif; }
+</style>
+</head>
+<body>
+<div class="page">
+  <div class="left">
+    <h1>Puls z <span class="red">tyłu</span><br>i <span class="red">boku</span> głowy</h1>
+    <p class="lead">Od tyłu i z profilu MediaPipe nie znajdzie twarzy. Serce i tak zostawia dwa ślady:
+      głowa się kiwa, a odsłonięta skóra zmienia kolor. 9 kroków do BPM i obrazu EVM.</p>
+    <svg width="440" height="90" viewBox="0 0 440 90" style="margin-top:14px">
+      <path d="M0 70 H40 l14 -55 l12 55 l10 -18 l10 18 H140 l14 -55 l12 55 l10 -18 l10 18 H240 l14 -55 l12 55 l10 -18 l10 18 H340 l14 -55 l12 55 l10 -18 l10 18 H440" fill="none" stroke="#c8243a" stroke-width="4" stroke-linejoin="round"/>
+    </svg>
+
+    <div class="why">
+      <h2>Skąd puls, gdy nie widać twarzy?</h2>
+      <svg width="444" height="170" viewBox="0 0 444 170" style="margin-top:10px">
+        <!-- back of the head: hair, ears, neck, shirt -->
+        <rect x="88" y="98" width="44" height="52" fill="#e8c4a6"/>
+        <path d="M40 170 C46 140 70 132 110 132 C150 132 174 140 180 170z" fill="#46566e"/>
+        <ellipse cx="64" cy="64" rx="7" ry="13" fill="#e8c4a6"/>
+        <ellipse cx="156" cy="64" rx="7" ry="13" fill="#e8c4a6"/>
+        <ellipse cx="110" cy="58" rx="44" ry="52" fill="#4a3628"/>
+        <g stroke="#2c2018" stroke-width="1.2" opacity=".7">
+          <path d="M92 20 l4 20 M104 14 l2 22 M118 16 l-2 20 M84 40 l6 18 M100 46 l2 20 M120 44 l-2 22 M134 34 l-4 18 M90 74 l4 18 M110 76 l0 20 M128 72 l-4 18"/>
+        </g>
+        <!-- motion trace -->
+        <path d="M164 22 v28" stroke="#3d8bd9" stroke-width="2.5"/>
+        <path d="M158 28 L164 18 L170 28z M158 44 L164 54 L170 44z" fill="#3d8bd9"/>
+        <text x="200" y="26" font-size="13" fill="#3d8bd9" font-weight="600">1. ruch: głowa podskakuje</text>
+        <text x="200" y="43" font-size="12" fill="#6b7580">o 0,1–0,5 px przy każdym uderzeniu</text>
+        <path d="M200 60 C210 52 214 68 224 60 C234 52 238 68 248 60 C258 52 262 68 272 60 C282 52 286 68 296 60 C306 52 310 68 320 60" fill="none" stroke="#3d8bd9" stroke-width="2"/>
+        <!-- colour trace -->
+        <path d="M134 120 H192" stroke="#16202a"/>
+        <path d="M163 66 C176 76 184 96 192 104" stroke="#16202a" fill="none"/>
+        <text x="200" y="104" font-size="13" fill="#c8243a" font-weight="600">2. kolor: kark i uszy</text>
+        <text x="200" y="121" font-size="12" fill="#6b7580">ciemnieją w zieleni o ~0,4 / 255</text>
+        <path d="M200 140 C210 132 214 148 224 140 C234 132 238 148 248 140 C258 132 262 148 272 140 C282 132 286 148 296 140 C306 132 310 148 320 140" fill="none" stroke="#c8243a" stroke-width="2"/>
+      </svg>
+      <p>Krew wypychana do tętnic szyi <b>szarpie głową w pionie</b> (balistokardiografia), a włosy mają
+        fakturę, którą da się śledzić. Do tego <b>krew w odsłoniętej skórze</b> pochłania zieleń, jak na twarzy.</p>
+      <p>Pomysł: Balakrishnan i in., <i>Detecting Pulse from Head Motions in Video</i>, CVPR 2013 (MIT).</p>
+    </div>
+
+    <div class="footer">Grafika i GUI · Politechnika Wrocławska · <a>github.com/Permurez/Heartbeat</a></div>
+  </div>
+
+  <div class="grid">
+    <!-- 1 -->
+    <div class="card">
+      <div class="head"><div class="num">1</div><h3>Zaznacz głowę raz</h3></div>
+      <div class="fig">
+        <svg width="300" height="100" viewBox="0 0 300 100">
+          <rect x="40" y="6" width="150" height="90" rx="4" fill="#fff" stroke="#16202a" stroke-width="2"/>
+          <ellipse cx="115" cy="46" rx="24" ry="29" fill="#4a3628"/>
+          <ellipse cx="91" cy="50" rx="4" ry="8" fill="#e8c4a6"/>
+          <ellipse cx="139" cy="50" rx="4" ry="8" fill="#e8c4a6"/>
+          <rect x="105" y="72" width="20" height="16" fill="#e8c4a6"/>
+          <path d="M70 96 C76 84 96 82 115 82 C134 82 154 84 160 96z" fill="#46566e"/>
+          <rect x="84" y="12" width="62" height="70" fill="none" stroke="#e0a800" stroke-width="2.5" stroke-dasharray="6 4"/>
+          <path d="M146 82 l14 12 l-5 1 l4 6 l-3 2 l-4 -6 l-4 3z" fill="#16202a"/>
+          <text x="204" y="40" font-size="13" fill="#16202a" font-weight="700">tył</text>
+          <text x="204" y="58" font-size="13" fill="#16202a" font-weight="700">bok</text>
+          <text x="204" y="76" font-size="13" fill="#6b7580">przód</text>
+        </svg>
+      </div>
+      <p>Na pierwszej klatce zaznaczamy głowę myszką (albo <b>--box</b>). Bez MediaPipe, więc działa
+        dla tyłu, boku i przodu: <b>--view tyl / bok / przod</b>.</p>
+    </div>
+    <!-- 2 -->
+    <div class="card">
+      <div class="head"><div class="num">2</div><h3>150 punktów na włosach</h3></div>
+      <div class="fig">
+        <svg width="300" height="104" viewBox="0 0 300 104">
+          <ellipse cx="90" cy="52" rx="40" ry="48" fill="#4a3628"/>
+          <g fill="#7cc0ff">
+            <circle cx="70" cy="24" r="2.2"/><circle cx="86" cy="16" r="2.2"/><circle cx="104" cy="20" r="2.2"/><circle cx="118" cy="34" r="2.2"/>
+            <circle cx="62" cy="44" r="2.2"/><circle cx="80" cy="38" r="2.2"/><circle cx="98" cy="40" r="2.2"/><circle cx="114" cy="54" r="2.2"/>
+            <circle cx="60" cy="66" r="2.2"/><circle cx="76" cy="60" r="2.2"/><circle cx="92" cy="64" r="2.2"/><circle cx="108" cy="74" r="2.2"/>
+            <circle cx="72" cy="82" r="2.2"/><circle cx="90" cy="88" r="2.2"/><circle cx="124" cy="62" r="2.2"/><circle cx="84" cy="50" r="2.2"/>
+          </g>
+          <path d="M150 52 H176" stroke="#16202a" stroke-width="2"/><path d="M174 46 L184 52 L174 58z" fill="#16202a"/>
+          <circle cx="214" cy="40" r="3" fill="#3d8bd9"/><circle cx="246" cy="38" r="3" fill="#3d8bd9" opacity=".45"/>
+          <path d="M217 40 H240" stroke="#3d8bd9" stroke-width="2"/>
+          <path d="M243 44 C232 54 224 54 217 44" fill="none" stroke="#c8243a" stroke-width="1.6" stroke-dasharray="3 3"/>
+          <text x="190" y="72" font-size="12" fill="#6b7580">tam i z powrotem:</text>
+          <text x="190" y="88" font-size="12" fill="#c8243a" font-weight="600">&gt; 0,5 px → won<gt; 0,5 px → odpada</text>
+        </svg>
+      </div>
+      <p>Rogi faktury (włosy, ucho, szczęka) śledzi optical flow Lucasa-Kanade. <b>Sprawdzenie w przód
+        i w tył</b> wyrzuca punkty, które się ześlizgnęły. Ramka jedzie za medianą przesunięć.</p>
+    </div>
+    <!-- 3 -->
+    <div class="card">
+      <div class="head"><div class="num">3</div><h3>Skóra zależy od ujęcia</h3></div>
+      <div class="fig">
+        <svg width="300" height="104" viewBox="0 0 300 104">
+          <!-- back -->
+          <ellipse cx="62" cy="40" rx="30" ry="36" fill="#4a3628"/>
+          <ellipse cx="31" cy="44" rx="5" ry="10" fill="#e8c4a6" stroke="#2e8b57" stroke-width="2"/>
+          <ellipse cx="93" cy="44" rx="5" ry="10" fill="#e8c4a6" stroke="#2e8b57" stroke-width="2"/>
+          <rect x="47" y="74" width="30" height="24" fill="#e8c4a6" stroke="#2e8b57" stroke-width="2"/>
+          <text x="108" y="94" font-size="12" fill="#16202a" font-weight="700">tył</text>
+          <!-- side -->
+          <path d="M196 14 C232 6 262 22 264 52 C266 80 248 96 222 96 C206 96 196 88 192 78 L184 74 L190 64 L180 52 L192 44 C190 28 190 18 196 14z" fill="#e8c4a6" stroke="#2e8b57" stroke-width="2"/>
+          <path d="M196 14 C232 6 262 22 264 52 C264 66 258 78 250 86 C252 60 240 40 216 30 C206 26 200 22 196 14z" fill="#4a3628"/>
+          <ellipse cx="236" cy="54" rx="7" ry="12" fill="#e8c4a6" stroke="#2e8b57" stroke-width="2"/>
+          <text x="112" y="40" font-size="12" fill="#2e8b57" font-weight="600">uszy,</text>
+          <text x="112" y="56" font-size="12" fill="#2e8b57" font-weight="600">kark</text>
+          <text x="272" y="94" font-size="12" fill="#16202a" font-weight="700">bok</text>
+        </svg>
+      </div>
+      <p>Obszar skóry zależy od ramki: <b>od tyłu kark i uszy</b>, <b>z boku policzek, skroń, ucho
+        i żuchwa</b>. W nim reguła YCrCb z progiem jasności, bo ciemne włosy też są czerwonawe.</p>
+    </div>
+    <!-- 4 -->
+    <div class="card">
+      <div class="head"><div class="num">4</div><h3>Każdy punkt to ścieżka</h3></div>
+      <div class="fig">
+        <svg width="320" height="104" viewBox="0 0 320 104">
+          <line x1="20" y1="94" x2="306" y2="94" stroke="#c9d0d7"/>
+          <text x="282" y="88" font-size="12" fill="#6b7580">czas</text>
+          <text x="20" y="14" font-size="12" fill="#6b7580">wysokość punktu (y)</text>
+          <path d="M20 46 C60 22 100 22 140 46 C180 70 220 70 260 46 C280 34 296 30 306 32" fill="none" stroke="#c9d0d7" stroke-width="7"/>
+          <path d="M20 46 C24 42 26 50 30 46 C34 42 36 50 40 44 C46 36 50 40 56 36 C60 32 64 38 68 32 C74 28 78 34 84 30 C90 28 94 34 100 30 C106 28 110 34 116 32 C122 32 126 40 132 40 C138 40 142 48 148 48 C154 50 158 58 164 56 C170 58 174 66 180 62 C186 64 190 70 196 66 C202 68 206 72 212 66 C218 68 222 70 228 64 C234 64 238 62 244 56 C250 56 254 50 260 46 C266 44 270 38 276 38 C282 36 286 32 292 34 C298 32 302 34 306 32" fill="none" stroke="#3d8bd9" stroke-width="2"/>
+          <text x="96" y="84" font-size="12" fill="#6b7580">oddech: ~1 px</text>
+          <text x="196" y="24" font-size="12" fill="#3d8bd9" font-weight="600">serce: ~0,25 px</text>
+        </svg>
+      </div>
+      <p>Każdy punkt jeździ <b>w pionie</b>. Oddech rusza głową 5–10× mocniej niż serce, więc filtr
+        Butterwortha jest stromy (<b>rząd 5</b>, 42–180 BPM) z 1 s na rozbieg. 25% najbardziej skaczących punktów odpada.</p>
+    </div>
+    <!-- 5 -->
+    <div class="card">
+      <div class="head"><div class="num">5</div><h3>PCA: wspólny rytm</h3></div>
+      <div class="fig">
+        <svg width="320" height="104" viewBox="0 0 320 104">
+          <g fill="none" stroke-width="1.6">
+            <path d="M10 20 C20 10 26 30 36 20 C46 10 52 30 62 20 C72 10 78 30 88 20 C98 10 104 30 114 20" stroke="#3d8bd9"/>
+            <path d="M10 44 C20 34 26 54 36 44 C46 34 52 54 62 44 C72 34 78 54 88 44 C98 34 104 54 114 44" stroke="#3d8bd9"/>
+            <path d="M10 68 C20 58 26 78 36 68 C46 58 52 78 62 68 C72 58 78 78 88 68 C98 58 104 78 114 68" stroke="#3d8bd9"/>
+          </g>
+          <text x="18" y="96" font-size="12" fill="#3d8bd9" font-weight="600">serce: wszystkie razem</text>
+          <g fill="none" stroke-width="1.6" stroke="#c9d0d7">
+            <path d="M190 20 C196 12 200 28 206 20 C212 12 216 28 222 20 C228 12 232 28 238 20 C244 12 248 28 254 20 C260 12 264 28 270 20 C276 12 280 28 286 20 C292 12 296 28 302 20"/>
+            <path d="M190 44 C196 52 200 36 206 44 C212 52 216 36 222 44 C228 52 232 36 238 44 C244 52 248 36 254 44 C260 52 264 36 270 44 C276 52 280 36 286 44 C292 52 296 36 302 44"/>
+            <path d="M190 68 C193 60 199 60 202 68 C208 76 212 60 218 68 C224 76 228 60 234 68 C240 76 244 60 250 68 C256 76 260 60 266 68 C272 76 276 60 282 68 C288 76 292 60 302 68"/>
+          </g>
+          <text x="186" y="96" font-size="12" fill="#6b7580">błąd: każdy inaczej</text>
+        </svg>
+      </div>
+      <p>Serce szarpie całą głową: <b>wszystkie punkty idą w tę samą stronę</b>. Błędy trackera na siatce
+        pikseli (2×, 3×, 4× rytm oddechu) też są okresowe, ale w innej fazie. Bierzemy składową okresową <b>i</b> wspólną.</p>
+    </div>
+    <!-- 6 -->
+    <div class="card">
+      <div class="head"><div class="num">6</div><h3>Który sygnał wygrywa</h3></div>
+      <div class="fig">
+        <svg width="320" height="104" viewBox="0 0 320 104">
+          <line x1="20" y1="84" x2="300" y2="84" stroke="#16202a"/>
+          <path d="M20 84 C60 82 70 80 86 76 C96 74 100 16 108 16 C116 16 118 74 128 78 C150 82 170 80 190 76 C200 74 204 60 210 60 C216 60 218 76 226 80 C250 84 280 84 300 84" fill="#e3f1e8" stroke="#2e8b57" stroke-width="2"/>
+          <text x="112" y="14" font-size="12" fill="#2e8b57" font-weight="600">pik</text>
+          <text x="196" y="54" font-size="12" fill="#2e8b57">2× pik</text>
+          <text x="20" y="100" font-size="12" fill="#6b7580">jakość = (pik + harmoniczna) / całe pasmo</text>
+          <text x="236" y="28" font-size="12" fill="#6b7580">szum ≤ 0,41</text>
+          <text x="236" y="44" font-size="12" fill="#16202a" font-weight="700">próg 0,5</text>
+          <text x="236" y="60" font-size="12" fill="#2e8b57" font-weight="600">puls 0,7+</text>
+        </svg>
+      </div>
+      <p>Ruch i kolor liczymy osobno (FFT z 8 s). Wygrywa <b>wyraźniejszy pik</b>; oba wyraźne i zgodne
+        (±7,5 BPM): <b>średnia ważona</b>. Remis: od tyłu ruch, z boku kolor.</p>
+    </div>
+    <!-- 7 -->
+    <div class="card">
+      <div class="head"><div class="num">7</div><h3>EVM: kark się rumieni</h3></div>
+      <div class="fig">
+        <svg width="320" height="104" viewBox="0 0 320 104">
+          <ellipse cx="70" cy="40" rx="30" ry="36" fill="#4a3628"/>
+          <rect x="55" y="72" width="30" height="26" fill="#e8c4a6"/>
+          <ellipse cx="39" cy="44" rx="5" ry="10" fill="#e8c4a6"/>
+          <ellipse cx="101" cy="44" rx="5" ry="10" fill="#e8c4a6"/>
+          <text x="130" y="56" font-size="20" font-weight="700" fill="#16202a">× 80</text>
+          <ellipse cx="250" cy="40" rx="30" ry="36" fill="#4a3628"/>
+          <rect x="235" y="72" width="30" height="26" fill="#e39a86"/>
+          <ellipse cx="219" cy="44" rx="5" ry="10" fill="#e39a86"/>
+          <ellipse cx="281" cy="44" rx="5" ry="10" fill="#e39a86"/>
+          <text x="112" y="100" font-size="12" fill="#c8243a" font-weight="600">tylko skóra</text>
+        </svg>
+      </div>
+      <p>Warstwa pulsu jak w demie twarzy, ×80, ale <b>maska to skóra z kroku 3</b>: od tyłu rumienią
+        się kark i uszy, z boku policzek. Środek pasma = tętno z kroku 6.</p>
+    </div>
+    <!-- 8 -->
+    <div class="card">
+      <div class="head"><div class="num">8</div><h3>EVM: głowa kiwa ×20</h3></div>
+      <div class="fig">
+        <svg width="300" height="104" viewBox="0 0 300 104">
+          <ellipse cx="60" cy="54" rx="26" ry="34" fill="#4a3628"/>
+          <path d="M60 10 v8 M60 90 v8" stroke="#16202a" stroke-width="1.5"/>
+          <text x="20" y="102" font-size="12" fill="#6b7580">0,25 px</text>
+          <text x="104" y="60" font-size="20" font-weight="700" fill="#16202a">→</text>
+          <ellipse cx="196" cy="48" rx="26" ry="34" fill="#4a3628" opacity=".35"/>
+          <ellipse cx="196" cy="60" rx="26" ry="34" fill="#4a3628"/>
+          <path d="M240 34 v42" stroke="#3d8bd9" stroke-width="2.5"/>
+          <path d="M234 40 L240 30 L246 40z M234 70 L240 80 L246 70z" fill="#3d8bd9"/>
+          <text x="166" y="102" font-size="12" fill="#3d8bd9" font-weight="600">~5 px: widać</text>
+        </svg>
+      </div>
+      <p>Piramida Laplace'a, ×20, na <b>elipsie śledzonej głowy</b>: krawędź włosów wyraźnie się buja.
+        Ruch zamierzony wycisza wzmocnienie. Pod obrazem: oba przebiegi i wynik.</p>
+    </div>
+    <!-- 9 -->
+    <div class="card result">
+      <div class="head"><div class="num">9</div><h3>Wynik i jego granice</h3></div>
+      <div class="fig">
+        <svg width="320" height="104" viewBox="0 0 320 104">
+          <text x="6" y="34" font-size="14" fill="#c9d0d7">tył</text>
+          <text x="52" y="38" font-size="28" font-weight="700" fill="#ff6b7d" font-family="Space Grotesk">71 BPM</text>
+          <text x="6" y="80" font-size="14" fill="#c9d0d7">bok</text>
+          <text x="52" y="84" font-size="28" font-weight="700" fill="#ff6b7d" font-family="Space Grotesk">71 BPM</text>
+          <text x="196" y="50" font-size="14" fill="#c9d0d7">prawda: 72</text>
+          <text x="196" y="70" font-size="12" fill="#c9d0d7">(nagrania</text>
+          <text x="196" y="86" font-size="12" fill="#c9d0d7">syntetyczne)</text>
+        </svg>
+      </div>
+      <p>W repo <b>nie ma prawdziwych nagrań tyłu ani boku głowy</b>, więc test to klipy z wszytym pulsem,
+        oddechem i szumem. Bez pulsu: „niepewny”. Dalej: <b>nagranie z pulsoksymetrem</b>.</p>
+    </div>
+  </div>
+</div>
+</body>
+</html>
