@@ -92,3 +92,40 @@ test("band limit removes slow drift and keeps the pulse", () => {
   const peak = Math.max(...core.map(Math.abs));
   assert.ok(peak > 0.7 && peak < 1.4, String(peak));
 });
+
+function gaussian(seed) {
+  let state = seed;
+  const rand = () => ((state = (state * 1664525 + 1013904223) % 4294967296) / 4294967296);
+  return () => Math.sqrt(-2 * Math.log(rand() + 1e-12)) * Math.cos(2 * Math.PI * rand());
+}
+
+/** One minute of 3 skin regions (~330 px each, 1.5 levels of sensor noise), estimated every 0.5 s. */
+function minuteOfRegions(pulseLevels, bpm, seed) {
+  const noise = gaussian(seed);
+  const est = new PulseEstimator();
+  const shown = [];
+  for (let i = 0; i < 1800; i++) {
+    const t = i / 30;
+    const p = pulseLevels * Math.sin(2 * Math.PI * (bpm / 60) * t);
+    const n = () => noise() * 1.5 / Math.sqrt(330);
+    est.add(t, [0, 1, 2].map(() => ({ mean: [150 + 0.4 * p + n(), 110 - p + n(), 90 - 0.5 * p + n()], count: 330 })));
+    if (i % 15 === 0) {
+      const r = est.estimate();
+      if (r && r.steadyBpm !== null) shown.push(r.steadyBpm);
+    }
+  }
+  return shown;
+}
+
+test("a still photo (camera noise only) never gets a heart rate", () => {
+  for (let seed = 1; seed <= 10; seed++) {
+    const shown = minuteOfRegions(0, 72, seed);
+    assert.equal(shown.length, 0, `seed ${seed}: showed ${shown.slice(0, 3)}`);
+  }
+});
+
+test("a weak real pulse (0.15 levels) is shown, and correctly", () => {
+  const shown = minuteOfRegions(0.15, 66, 3);
+  assert.ok(shown.length > 80, `only ${shown.length} estimates shown`);
+  assert.ok(shown.every(b => Math.abs(b - 66) < 2), String(shown.find(b => Math.abs(b - 66) >= 2)));
+});

@@ -290,14 +290,24 @@ export function bandLimit(signal, sampleRateHz, s = SETTINGS) {
 }
 
 // ---------------------------------------------------------------- the running estimator
-/** Collects per-frame colour means and turns the last windowS seconds into a heart rate. */
+/** Collects per-frame colour means and turns the last windowS seconds into a heart rate.
+ *
+ * A number is shown only when it passes three checks, because the highest peak of pure camera
+ * noise (a photo, a mask, a dark room) also stands out sometimes: measured on simulated noise,
+ * "peak 3x above the median" alone accepted 4 % of windows, i.e. a made-up BPM within a minute.
+ *   1. clear peak      prominence >= 3 and >= 90 % of samples measured, not guessed across gaps;
+ *   2. regions agree   forehead, left and right cheek analysed separately: at least 2 of 3 have
+ *                      their own peak within one FFT bin width (60 / 8 s = 7.5 BPM) of the result.
+ *                      Blood reaches all of them together; sensor noise in each is independent;
+ *   3. stable in time  the last LOCK_SPAN_S seconds of estimates were all clear and agreeing and
+ *                      within 7.5 BPM of each other. */
+const AGREE_BPM = 60 / SETTINGS.windowS;
+const LOCK_SPAN_S = 3;
+
 export class PulseEstimator {
   constructor(settings = SETTINGS) {
     this.s = settings;
-    this.times = [];
-    this.rgb = [];          // per frame: mean [r, g, b] of the 3 regions together (pixel-weighted)
-    this.lostSince = null;
-    this.history = [];      // recent clear estimates, for a steady number on screen
+    this.reset();
   }
 
   /** time_s: seconds (camera clock); regions: array of regionMean results, or null = no face. */
@@ -309,35 +319,59 @@ export class PulseEstimator {
       return;
     }
     this.lostSince = null;
-    const total = regions.reduce((s, r) => s + r.count, 0);
-    const mean = [0, 1, 2].map(c => regions.reduce((s, r) => s + r.mean[c] * r.count, 0) / total);
+    const total = regions.reduce((sum, r) => sum + r.count, 0);
+    const combined = [0, 1, 2].map(c => regions.reduce((sum, r) => sum + r.mean[c] * r.count, 0) / total);
     this.times.push(timeS);
-    this.rgb.push(mean);
-    while (this.times.length && timeS - this.times[0] > this.s.windowS + 1) { this.times.shift(); this.rgb.shift(); }
+    this.samples.push([...combined, ...regions.flatMap(r => r.mean)]);   // 3 + 3 per region
+    while (this.times.length && timeS - this.times[0] > this.s.windowS + 1) { this.times.shift(); this.samples.shift(); }
   }
 
-  reset() { this.times = []; this.rgb = []; this.history = []; this.lostSince = null; }
+  reset() {
+    this.times = [];
+    this.samples = [];
+    this.recent = [];       // {timeS, bpm, ok} of the last few estimates
+    this.lostSince = null;
+  }
 
   secondsCollected() { return this.times.length > 1 ? this.times[this.times.length - 1] - this.times[0] : 0; }
 
-  /** null until windowS seconds are collected. */
+  /** null until windowS seconds are collected. steadyBpm is null unless all three checks pass. */
   estimate() {
     if (this.secondsCollected() < this.s.windowS) return null;
-    const { values, measuredFraction } = resampleUniform(this.times, this.rgb, this.s.sampleRateHz, this.s.windowS);
-    const pulse = pos(values, this.s.sampleRateHz);
-    const hr = heartRate(pulse, this.s.sampleRateHz, this.s);
-    const clear = hr.prominence >= 3 && measuredFraction >= 0.9;
-    if (clear) {
-      this.history.push(hr.bpm);
-      if (this.history.length > 5) this.history.shift();
+    const rate = this.s.sampleRateHz;
+    const { values, measuredFraction } = resampleUniform(this.times, this.samples, rate, this.s.windowS);
+    const pulse = pos(values.map(v => v.slice(0, 3)), rate);
+    const hr = heartRate(pulse, rate, this.s);
+
+    const nRegions = (values[0].length - 3) / 3;
+    const regionBpm = [];
+    for (let r = 0; r < nRegions; r++) {
+      const track = values.map(v => v.slice(3 + 3 * r, 6 + 3 * r));
+      regionBpm.push(heartRate(pos(track, rate), rate, this.s).bpm);
     }
-    const sorted = [...this.history].sort((a, b) => a - b);
+    const agreeing = regionBpm.filter(b => Math.abs(b - hr.bpm) <= AGREE_BPM).length;
+    const regionsAgree = nRegions < 2 || agreeing >= Math.min(2, nRegions);
+    const clear = hr.prominence >= 3 && measuredFraction >= 0.9;
+    const ok = clear && regionsAgree;
+
+    const now = this.times[this.times.length - 1];
+    this.recent.push({ timeS: now, bpm: hr.bpm, ok });
+    while (this.recent.length && now - this.recent[0].timeS > LOCK_SPAN_S + 1) this.recent.shift();
+    const span = this.recent.filter(e => now - e.timeS <= LOCK_SPAN_S);
+    const covered = span.length >= 2 && now - span[0].timeS >= LOCK_SPAN_S - 0.75;
+    const bpms = span.map(e => e.bpm);
+    const locked = covered && span.every(e => e.ok) && Math.max(...bpms) - Math.min(...bpms) <= AGREE_BPM;
+    const sorted = [...bpms].sort((a, b) => a - b);
+
     return {
       ...hr,
       clear,
+      regionsAgree,
+      regionBpm,
+      locked,
       measuredFraction,
-      steadyBpm: sorted.length ? sorted[Math.floor(sorted.length / 2)] : null,   // median of the last 5 clear ones
-      wave: bandLimit(pulse, this.s.sampleRateHz, this.s),
+      steadyBpm: locked ? sorted[Math.floor(sorted.length / 2)] : null,
+      wave: bandLimit(pulse, rate, this.s),
     };
   }
 }

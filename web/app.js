@@ -15,7 +15,8 @@ const TEXT = {
     title: "Puls z kamerki", placeholder: "Włącz kamerkę albo wybierz nagranie. Obraz nie opuszcza Twojego komputera.",
     startCamera: "Włącz kamerkę", openFile: "Nagranie z dysku…", stop: "Zatrzymaj",
     waiting: "czekam na twarz…", collecting: s => `zbieram sygnał: ${s} / 8 s, siedź spokojnie`,
-    clear: p => `wyraźny puls (pik ${p}× ponad tło)`, unclear: "pik słaby: popraw światło, nie ruszaj się",
+    clear: p => `wyraźny puls (pik ${p}× ponad tło, czoło i policzki zgodne)`, checking: "puls widoczny, sprawdzam, czy jest stały…",
+    noPulse: "nie widzę pulsu: zdjęcie, za ciemno albo ruch",
     halved: "wykryto harmoniczną: pokazuję połowę", noFace: "brak twarzy", face: "twarz OK",
     fps: f => `${f} kl./s`, lowFps: f => `${f} kl./s: za mało światła?`,
     dark: "za ciemno", bright: "prześwietlone", lightOk: "światło OK",
@@ -34,7 +35,8 @@ const TEXT = {
     title: "Heart rate from your webcam", placeholder: "Turn on the camera or pick a recording. The picture never leaves your computer.",
     startCamera: "Start camera", openFile: "Video file…", stop: "Stop",
     waiting: "waiting for a face…", collecting: s => `collecting signal: ${s} / 8 s, keep still`,
-    clear: p => `clear pulse (peak ${p}× above noise)`, unclear: "weak peak: better light, keep still",
+    clear: p => `clear pulse (peak ${p}× above noise, forehead and cheeks agree)`, checking: "pulse visible, checking that it is steady…",
+    noPulse: "no pulse found: a photo, too dark or moving",
     halved: "harmonic detected: showing half", noFace: "no face", face: "face OK",
     fps: f => `${f} fps`, lowFps: f => `${f} fps: too dark?`,
     dark: "too dark", bright: "overexposed", lightOk: "light OK",
@@ -307,11 +309,13 @@ function showResult() {
     bpmEl.textContent = "--";
     qualityEl.textContent = t("collecting")(Math.floor(state.estimator.secondsCollected()));
   } else {
-    const shown = r.steadyBpm ?? r.bpm;
-    bpmEl.textContent = Math.round(shown);
-    bpmEl.classList.toggle("dim", !r.clear);
-    qualityEl.textContent = r.halved ? t("halved") : r.clear ? t("clear")(r.prominence.toFixed(1)) : t("unclear");
-    qualityEl.classList.add(r.clear ? "good" : "warn");
+    // A number only when the pulse passed all checks (see PulseEstimator): no made-up BPM from a photo
+    bpmEl.textContent = r.steadyBpm !== null ? Math.round(r.steadyBpm) : "--";
+    bpmEl.classList.remove("dim");
+    const candidate = r.clear && r.regionsAgree;
+    qualityEl.textContent = r.locked ? (r.halved ? t("halved") : t("clear")(r.prominence.toFixed(1)))
+                                     : candidate ? t("checking") : t("noPulse");
+    qualityEl.classList.add(r.locked ? "good" : "warn");
   }
   drawWave(widgetEl("wave"), r?.wave);
   drawSpectrum(r);
@@ -339,7 +343,7 @@ function setChip(id, text, cls) {
 
 /** The heart icon beats in time with the measured rate (not with each detected beat). */
 function animateHeart(nowMs) {
-  const bpm = state.result?.clear ? (state.result.steadyBpm ?? state.result.bpm) : null;
+  const bpm = state.result?.steadyBpm ?? null;
   if (!bpm) return;
   if (nowMs - state.lastBeatMs >= 60000 / bpm) {
     state.lastBeatMs = nowMs;

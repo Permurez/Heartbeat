@@ -144,6 +144,13 @@ python3 -m http.server 8000 --directory web      # then open http://localhost:80
   1e-9 and the heart rate to 0.5 BPM.
 - **Harmonic check** (the safeguard from `docs/rppg_tabele.md`, table 6): if there is a clear peak at
   half the winning frequency, the winner was the 2nd harmonic and the half is shown.
+- **No made-up numbers from a photo.** The highest peak of pure camera noise also stands out now and
+  then (simulated: 4 % of windows passed "peak 3x above the median"). A number is shown only if
+  (1) the peak is clear, (2) forehead, left and right cheek analysed separately agree within
+  7.5 BPM in at least 2 of 3 (blood reaches all of them, sensor noise is independent) and (3) the
+  estimates of the last 3 s were all like that and within 7.5 BPM. Tested: 50 simulated minutes of a
+  still photo, and a real photo clip through MediaPipe in the browser: no number shown; a weak pulse
+  (0.15 of 255 levels) is shown after ~11 s.
 - **Measure yourself only.** Heart rate is health data (GDPR art. 9); the page is meant for the
   person in front of the camera, not for measuring others. Not a medical device.
 - `?video=<same-site url>` plays a recording instead of the camera (demos, browser tests).
