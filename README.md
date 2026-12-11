@@ -20,6 +20,8 @@ Semester project for *Grafika i GUI* (G2UI), Wrocław University of Science and 
   pulse from the head's ballistocardiographic jolt (PCA of ~150 tracked points) and from the visible
   skin (neck, ears, cheek, POS), the clearer one wins. Tested on synthetic clips only
   (`scripts/make_head_clips.py`): the repo has no real recordings of these views
+- [x] Browser app (`web/`): heart rate from your own webcam during a video call, computed entirely
+  in the browser (MediaPipe Tasks + POS in JavaScript), floating always-on-top BPM window
 - [ ] GUI (live preview, per-face BPM, signal plots, EVM view)
 
 ## Data pipeline
@@ -123,10 +125,34 @@ There are no real recordings of these views in the repo (UBFC-rPPG films faces f
 0.25 px, breathing, sway, camera noise, codec): `pytest tests/test_head.py` and the demo run on
 them. They test the code, not real heads; a real recording is still needed.
 
+## Browser app: heart rate during a video call
+
+`web/` is a static page: open it, allow the camera, and after 8 s it shows your heart rate, the
+pulse wave and the spectrum. "Floating window" (Chrome / Edge, Document Picture-in-Picture) moves
+the BPM widget into a small always-on-top window, so it stays visible over Meet, Zoom or Teams.
+
+```
+python3 -m http.server 8000 --directory web      # then open http://localhost:8000
+```
+
+- **Private by design:** frames are analysed in the tab (MediaPipe Face Landmarker via WebAssembly,
+  maths in `web/rppg-core.js`); nothing is uploaded or stored. The camera needs `localhost` or HTTPS.
+- **Same maths as the Python package:** the forehead + cheek regions of `rppg/roi.py`, clipped pixels
+  skipped, the last 8 s resampled to 30 Hz, POS (`rppg.methods.pos`), Hann window + zero-padded FFT,
+  highest peak in 42-180 BPM. `web/tests/fixture.json` is made by the Python code
+  (`web/tests/make_fixture.py`) and the Node tests check that the JavaScript POS matches it to
+  1e-9 and the heart rate to 0.5 BPM.
+- **Harmonic check** (the safeguard from `docs/rppg_tabele.md`, table 6): if there is a clear peak at
+  half the winning frequency, the winner was the 2nd harmonic and the half is shown.
+- **Measure yourself only.** Heart rate is health data (GDPR art. 9); the page is meant for the
+  person in front of the camera, not for measuring others. Not a medical device.
+- `?video=<same-site url>` plays a recording instead of the camera (demos, browser tests).
+
 ## Tests
 
 ```
-pytest -q
+pytest -q                                   # Python package
+node --test web/tests/rppg-core.test.mjs    # browser maths, checked against the Python output
 ```
 
 The end-to-end test builds a synthetic UBFC-like dataset (pulsing skin patch, jittery timestamps,

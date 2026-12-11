@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Heartbeat: puls z kamerki</title>
+<meta name="description" content="Heart rate from your webcam (rPPG), computed entirely in the browser.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M2 18h7l3-9 5 16 3-7h10' fill='none' stroke='%23d23a4f' stroke-width='3' stroke-linejoin='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M2 18h7l3-9 5 16 3-7h10" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/></svg>
+    <h1 data-i18n="title">Puls z kamerki</h1>
+  </div>
+  <button id="lang" class="ghost" type="button" aria-label="Language">EN</button>
+</header>
+
+<main class="layout">
+  <section class="stage" aria-label="video">
+    <div class="video-wrap" id="videoWrap">
+      <video id="video" playsinline muted></video>
+      <canvas id="overlay"></canvas>
+      <div class="placeholder" id="placeholder">
+        <p data-i18n="placeholder">Włącz kamerkę albo wybierz nagranie. Obraz nie opuszcza Twojego komputera.</p>
+        <div class="actions">
+          <button id="startCamera" class="primary" type="button" data-i18n="startCamera">Włącz kamerkę</button>
+          <label class="ghost file">
+            <input id="fileInput" type="file" accept="video/*" hidden>
+            <span data-i18n="openFile">Nagranie z dysku…</span>
+          </label>
+        </div>
+      </div>
+    </div>
+    <div class="status-row">
+      <span id="fps" class="chip"></span>
+      <span id="light" class="chip"></span>
+      <span id="face" class="chip"></span>
+      <button id="stop" class="ghost small" type="button" hidden data-i18n="stop">Zatrzymaj</button>
+    </div>
+  </section>
+
+  <aside class="panel">
+    <div class="widget" id="widget">
+      <div class="bpm-row">
+        <span class="heart" id="heart" aria-hidden="true">♥</span>
+        <span class="bpm" id="bpm">--</span>
+        <span class="unit">BPM</span>
+      </div>
+      <div class="quality" id="quality" data-i18n="waiting">czekam na twarz…</div>
+      <canvas id="wave" class="wave" aria-label="pulse wave"></canvas>
+    </div>
+    <button id="pip" class="ghost" type="button" data-i18n="pip">Pływające okno nad wideorozmową</button>
+
+    <h2 data-i18n="spectrumTitle">Widmo sygnału (ostatnie 8 s)</h2>
+    <canvas id="spectrum" class="spectrum" aria-label="spectrum"></canvas>
+
+    <details class="how">
+      <summary data-i18n="howTitle">Jak to działa?</summary>
+      <ol>
+        <li data-i18n="how1">MediaPipe znajduje 478 punktów twarzy; z nich czoło i dwa policzki.</li>
+        <li data-i18n="how2">Na każdej klatce liczymy średni kolor tych obszarów (piksele prześwietlone pomijamy).</li>
+        <li data-i18n="how3">Ostatnie 8 s, równo co 1/30 s, metodą POS: zostaje zmiana koloru od krwi, a znika zmiana jasności (ruch, światło).</li>
+        <li data-i18n="how4">FFT: najwyższy pik między 42 a 180 BPM to tętno. Jeśli w połowie tej częstotliwości też jest wyraźny pik, wybieramy go (to była harmoniczna).</li>
+      </ol>
+      <p data-i18n="howRepo">Ta sama matematyka co w pakiecie Pythona w repozytorium, sprawdzona testami na tych samych danych.</p>
+    </details>
+
+    <p class="note" data-i18n="privacy">Wszystko liczy się w tej karcie przeglądarki. Nic nie jest wysyłane ani zapisywane. Mierz tylko siebie: tętno to dane o zdrowiu, innej osoby nie mierz bez jej wyraźnej zgody. To nie jest wyrób medyczny.</p>
+  </aside>
+</main>
+
+<footer class="foot">
+  <a href="https://github.com/Permurez/Heartbeat">github.com/Permurez/Heartbeat</a>
+  <span>· rPPG · POS (Wang et al. 2017)</span>
+</footer>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
