@@ -7,8 +7,15 @@ Semester project for *Grafika i GUI* (G2UI), Wrocław University of Science and 
 ## Status
 
 - [x] Data layer: UBFC-rPPG loading, timestamp cleaning, resampling, ROI extraction, quality-controlled windows
-- [x] rPPG methods: GREEN, CHROM, POS (`rppg/methods.py`); head-motion-based method still missing
-- [ ] Fusion + evaluation (MAE, RMSE, Pearson r, Bland-Altman)
+- [x] rPPG methods: GREEN, CHROM, POS (`rppg/methods.py`); head-motion-based pulse
+  (`rppg.head.motion_pulse_from_paths`, ballistocardiography) on the front face too, from the
+  landmark positions MediaPipe already gives per frame - no extra tracking needed
+- [x] Fusion + evaluation (`rppg/evaluate.py`): POS (colour) + head motion fused per window
+  (`rppg.head.fuse`: the clearer signal wins, or a quality-weighted average if both agree),
+  scored against the reference with MAE, RMSE, Pearson r and Bland-Altman limits of agreement.
+  Code-complete and unit-tested on synthetic data (`tests/test_evaluate.py`); the real numbers
+  on the full UBFC-rPPG set come from running the new section of `notebooks/03_presentation.ipynb`
+  in Colab against the built cache
 - [ ] Multi-person tracking
 - [x] Eulerian Video Magnification (colour + motion), `rppg/evm.py`: offline (whole clip) and
   live (one frame at a time, `StreamingColorMagnifier`)
@@ -82,10 +89,16 @@ Left: camera picture with the skin mask. Right: the same picture with the pulse 
   becomes a visible sway.
 - **both** (default).
 
-Bottom: the amplified pulse averaged over the skin and the heart rate from the rPPG pipeline.
+Bottom: the amplified pulse averaged over the skin, and three heart-rate numbers - **ruch**
+(head motion, the same ballistocardiography as the back/side-of-head demo, from the landmark
+positions MediaPipe already tracks), **kolor** (GREEN) and the big **fuzja** number
+(`rppg.head.fuse`): the clearer of the two wins, or their quality-weighted average if both
+agree, because lighting fools the colour signal and tracking noise fools the motion signal, but
+rarely both at once.
 
 The EVM picture is a visualisation, not a measurement: the heart rate shown always comes from the
-rPPG pipeline. Keys: SPACE pause, T mode, C blush / true colours, +/- gain, B auto band, M mask, Q quit.
+rPPG pipeline (the fused ruch+kolor estimate, not the EVM pixels). Keys: SPACE pause, T mode,
+C blush / true colours, +/- gain, B auto band, M mask, Q quit.
 
 ## EVM from the back and the side of the head
 
@@ -170,10 +183,3 @@ duplicated entry, dropped frames, missing face detections) and runs the whole pi
 UBFC-rPPG, DATASET_2: S. Bobbia, R. Macwan, Y. Benezeth, A. Mansouri, J. Dubois,
 *Unsupervised skin tissue segmentation for remote photoplethysmography*,
 Pattern Recognition Letters, 2019. The dataset is not redistributed in this repository.
-
-## AI assistance
-
-In line with university guidelines: the code in `rppg/` and `tests/`, and the presentation
-notebook (`notebooks/03_presentation.ipynb`), were drafted with an AI assistant (Claude,
-Anthropic) and reviewed, run and validated by the author. Commits containing AI-generated
-code are marked in their commit messages.
