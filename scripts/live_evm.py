@@ -13,8 +13,11 @@ One window, three parts:
                              (shown as a red blush; key C switches to the pulse's true colours)
               ruch           motion x20: the tiny nod of the head with every heartbeat (blood
                              pumped up the neck arteries) becomes a visible sway
-    bottom  the pulse layer averaged over the face, last 8 s (= the "heartbeat line"),
-            and the heart rate measured by the rPPG pipeline (same code as live_demo2.py)
+    bottom  the pulse layer averaged over the face, last 8 s (= the "heartbeat line"), and the
+            heart rate: GREEN colour (live_demo2.py) and head motion (rppg/head.py, the same
+            ballistocardiography used for the back/side of the head) are measured separately and
+            fused (rppg.head.fuse) into one more trustworthy number, because the two can be fooled
+            by different things (lighting vs. tracking noise) and rarely both at once
 
 What happens to every frame (rppg/evm.py):
 
@@ -48,7 +51,9 @@ sys.path.insert(0, str(SCRIPTS_DIR))          # "import live_demo2": face detect
 from live_demo2 import (FaceDetector, FpsCounter, GreenSignal, VideoSource, analyze,   # noqa: E402
                         choose_source_in_window, measure_skin, put_text,
                         GREY, LIME, RED, WHITE, YELLOW, HEART_RATE_MIN_BPM, HEART_RATE_MAX_BPM, KEY_ESC)
+from rppg import head, roi                                                            # noqa: E402
 from rppg.evm import StreamingColorMagnifier, StreamingMotionMagnifier                 # noqa: E402
+from rppg.timeseries import resample_uniform                                          # noqa: E402
 
 # =============================================================================
 # Settings
@@ -78,6 +83,55 @@ WINDOW_TITLE = "EVM na zywo"   # ASCII: OpenCV also uses it as the window's name
 LEFT_EYE = [33, 133, 160, 159, 158, 144, 145, 153]      # MediaPipe face-mesh points around the eyes
 RIGHT_EYE = [362, 263, 387, 386, 385, 373, 374, 380]    # and the mouth: blinking and talking are
 MOUTH = [61, 291, 0, 17, 39, 269, 181, 405]             # motion, so they are left out of the mask
+FACE_LOST_RESET_S = 1.0     # same rule as live_demo2.GreenSignal: forget the buffer if the face is gone this long
+
+
+# =============================================================================
+# An independent (not colour-based) heart rate: head motion
+# =============================================================================
+class MotionSignal:
+    """y position of rppg.roi.MOTION_LANDMARKS, frame after frame, over the last head.WINDOW_S + 1 s.
+
+    MediaPipe already gives the same point id in every frame, so (unlike rppg.head's optical-flow
+    tracker for the back/side of the head) no re-tracking is needed: analyze() just resamples the
+    buffer onto an even grid and hands it to rppg.head.motion_pulse_from_paths."""
+
+    def __init__(self):
+        self.time_s = deque()
+        self.y = deque()               # per frame: (len(roi.MOTION_LANDMARKS),)
+        self.face_lost_since_s = None
+
+    def add(self, time_s, landmarks_px):
+        if landmarks_px is None:
+            if self.face_lost_since_s is None:
+                self.face_lost_since_s = time_s
+            if time_s - self.face_lost_since_s > FACE_LOST_RESET_S:
+                self.clear()
+            return
+        self.face_lost_since_s = None
+        self.time_s.append(float(time_s))
+        self.y.append(landmarks_px[roi.MOTION_LANDMARKS, 1])
+        while self.time_s[-1] - self.time_s[0] > head.WINDOW_S + 1.0:
+            self.time_s.popleft()
+            self.y.popleft()
+
+    def clear(self):
+        self.time_s.clear()
+        self.y.clear()
+
+    def seconds_collected(self):
+        return self.time_s[-1] - self.time_s[0] if len(self.time_s) >= 2 else 0.0
+
+    def analyze(self):
+        """head.SignalResult from the last head.WINDOW_S seconds, or None (not enough data, or
+        fewer than 8 landmarks survived - see rppg.head.motion_pulse_from_paths)."""
+        if self.seconds_collected() < head.WINDOW_S:
+            return None
+        time_s = np.asarray(self.time_s)
+        grid_s = np.arange(time_s[-1] - head.WINDOW_S, time_s[-1] + 1e-9, 1.0 / head.SAMPLE_RATE_HZ)
+        _, y_even, _, _ = resample_uniform(time_s, np.asarray(self.y), head.SAMPLE_RATE_HZ, "linear",
+                                           0.2, time_grid_s=grid_s)
+        return head.motion_pulse_from_paths(y_even, head.SAMPLE_RATE_HZ)
 
 
 def main():
@@ -156,7 +210,11 @@ class LiveEvm:
         self.magnifier = StreamingColorMagnifier(self.sample_rate_hz, *wide_band, levels=PYRAMID_LEVELS)
         self.motion_magnifier = StreamingMotionMagnifier(self.sample_rate_hz, *wide_band, levels=PYRAMID_LEVELS)
         self.signal = GreenSignal()                 # rPPG: green of 3 skin regions, last 9 s
+        self.motion_signal = MotionSignal()         # independent check: head motion, last 9 s
         self.analysis = None
+        self.motion_result = None                   # head.SignalResult or None
+        self.colour_result = None                   # head.SignalResult or None
+        self.fused = None                           # head.PulseEstimate or None
         self.last_analysis_s = -1e9
         self.wave = deque()                         # (time_s, mean pulse layer over the face)
         self.previous_face = None                   # (time_s, centre_px, face_width_px) for the motion check
@@ -172,10 +230,12 @@ class LiveEvm:
 
         # 1. rPPG heart rate (unchanged pipeline), now and then -> where to put the EVM band
         self.signal.add(time_s, measure_skin(frame_rgb, landmarks_px) if landmarks_px is not None else None)
+        self.motion_signal.add(time_s, landmarks_px)
         if time_s - self.last_analysis_s >= ANALYSIS_EVERY_S:
             self.last_analysis_s = time_s
             self.analysis = analyze(self.signal)
             self.update_band()
+            self.update_fusion()
 
         # 2. where the boost is allowed, and how much of it (motion)
         skin_mask = face_mask(landmarks_px, frame_bgr.shape[:2]) if landmarks_px is not None else None
@@ -212,6 +272,18 @@ class LiveEvm:
         is_wide = high_hz - low_hz > 2 * BAND_HALF_WIDTH_HZ + 1e-6
         if is_wide or abs(heart_rate_hz - (low_hz + high_hz) / 2) * 60 > BAND_MOVE_BPM:
             self.set_band(max(0.5, heart_rate_hz - BAND_HALF_WIDTH_HZ), heart_rate_hz + BAND_HALF_WIDTH_HZ)
+
+    def update_fusion(self):
+        """Colour (GREEN) and head motion, measured and scored the same way (head.pulse_quality),
+        combined into one estimate (head.fuse): a genuine second witness, unlike the EVM picture
+        itself, which only visualises the colour estimate (see the module docstring)."""
+        self.motion_result = self.motion_signal.analyze()
+        self.colour_result = None
+        if self.analysis is not None:
+            colour_bpm, colour_quality, _, _ = head.pulse_quality(self.analysis.mean_filtered, head.SAMPLE_RATE_HZ)
+            self.colour_result = head.SignalResult("kolor", None, None, None, None,
+                                                   colour_bpm, colour_quality, "GREEN")
+        self.fused = head.fuse(self.motion_result, self.colour_result, prefer="kolor")
 
     def set_band(self, low_hz, high_hz):
         self.magnifier.set_band(self.sample_rate_hz, low_hz, high_hz)
@@ -311,15 +383,21 @@ class LiveEvm:
             cv2.polylines(strip, [points], False, (90, 90, 255), 2, cv2.LINE_AA)
 
         result_x = plot_x1 + 30
-        if self.analysis is None:
+        if self.fused is None:
             seconds = self.signal.seconds_collected()
             put_text(strip, "zbieram sygnał...", (result_x, 50), 0.6, GREY)
             put_text(strip, f"{seconds:.0f} / 8 s", (result_x, 85), 0.6, GREY)
         else:
-            clear = self.analysis.peak_prominence >= MIN_PEAK_PROMINENCE
-            put_text(strip, f"{self.analysis.heart_rate_bpm:.0f} BPM", (result_x, 40), 1.6, (90, 90, 255) if clear else GREY)
-            put_text(strip, "tętno z kamery (rPPG, metoda GREEN)" if clear else "pik słaby - wynik niepewny",
-                     (result_x, 100), 0.45, GREY if clear else YELLOW)
+            clear = self.fused.is_clear
+            put_text(strip, f"{self.fused.heart_rate_bpm:.0f} BPM", (result_x, 40), 1.6, (90, 90, 255) if clear else GREY)
+            put_text(strip, f"fuzja ruch+kolor ({self.fused.source})" if clear else "sygnał słaby - wynik niepewny",
+                     (result_x, 70), 0.4, GREY if clear else YELLOW)
+            ruch = (f"ruch: {self.motion_result.heart_rate_bpm:.0f} BPM (jakość {self.motion_result.quality:.2f})"
+                   if self.motion_result else "ruch: za mało śledzonych punktów")
+            kolor = (f"kolor: {self.colour_result.heart_rate_bpm:.0f} BPM (jakość {self.colour_result.quality:.2f})"
+                    if self.colour_result else "kolor: brak danych")
+            put_text(strip, ruch, (result_x, 95), 0.4, GREY)
+            put_text(strip, kolor, (result_x, 118), 0.4, GREY)
         put_text(strip, "SPACJA pauza · T tryb · C kolor rumieńca/prawdziwy · +/- wzmocnienie · B pasmo · M maska · Q wyjście",
                  (plot_x0, WAVE_H - 3), 0.4, GREY, anchor="bottom-left")
         return strip

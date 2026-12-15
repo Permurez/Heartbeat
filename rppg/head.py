@@ -264,34 +264,30 @@ def _result(name, time_s, waveform, detail, sample_rate_hz):
                         heart_rate_bpm=heart_rate_bpm, quality=quality, detail=detail)
 
 
-def motion_signal(tracks, now_s, sample_rate_hz=SAMPLE_RATE_HZ, window_s=WINDOW_S):
-    """Head-motion pulse from the vertical paths of the tracked points (Balakrishnan et al. 2013).
+def motion_pulse_from_paths(paths, sample_rate_hz=SAMPLE_RATE_HZ, time_s=None,
+                            min_points=8, trim=TRIM_MOVING_POINTS, edge=0):
+    """Head-motion pulse (Balakrishnan et al. 2013) from vertical point paths already on an even
+    time grid: paths (T, N) = y position of N points, one row per time step.
 
-        1. keep points tracked for the whole window, resample their y to an even 30 Hz grid
-        2. drop the 25 % that jump the most (blinks, hair strands, tracking slips)
-        3. band-pass every path 42-180 BPM (order 5: breathing and sway are much bigger)
-        4. PCA: the heartbeat moves all points together, so it shows in the first few components
-        5. of the first 5 components, the pulse is the one that is periodic AND moves the points
+        1. drop the `trim` share of points that jump the most (blinks, hair strands, tracking slips)
+        2. band-pass every path 42-180 BPM (order 5: breathing and sway are much bigger)
+        3. PCA: the heartbeat moves all points together, so it shows in the first few components
+        4. of the first 5 components, the pulse is the one that is periodic AND moves the points
            together: a heartbeat jolts the whole head one way, so nearly all points follow it with the
            same sign (coherence ~1). The tracker's own small errors are periodic too (a point moving
            across the pixel grid is pulled towards whole pixels, so breathing leaves ripples at 2x,
            3x, 4x its rate), but every point has them in its own phase (coherence ~0).
-    None if fewer than 8 points lasted the whole window (+ FILTER_EDGE_S)."""
-    start_s = now_s - window_s - FILTER_EDGE_S
-    grid_s = np.arange(start_s, now_s + 1e-9, 1.0 / sample_rate_hz)
-    edge = int(round(FILTER_EDGE_S * sample_rate_hz))
-    paths = []
-    for path in tracks.values():
-        if len(path) < 4 or path[0][0] > start_s + 0.05 or path[-1][0] < now_s - 1e-6:
-            continue
-        times, _, ys = np.array(path).T
-        _, y_even, _, _ = resample_uniform(times, ys, sample_rate_hz, "linear", 0.2, time_grid_s=grid_s)
-        paths.append(y_even)
-    if len(paths) < 8:
+
+    time_s: time axis of `paths` (defaults to one tick per row at sample_rate_hz); edge: rows to
+    drop from the start after filtering (the band-pass needs run-up room when `paths` already
+    includes it, as motion_signal's live tracks do). None if fewer than min_points points survive.
+    """
+    if paths.shape[1] < min_points:
         return None
-    paths = np.stack(paths, axis=1)                                   # (T, points)
+    if time_s is None:
+        time_s = np.arange(paths.shape[0]) / sample_rate_hz
     jumps = np.abs(np.diff(paths, axis=0)).max(axis=0)
-    paths = paths[:, jumps <= np.quantile(jumps, 1 - TRIM_MOVING_POINTS)]
+    paths = paths[:, jumps <= np.quantile(jumps, 1 - trim)]
     filtered = bandpass(detrend(paths, axis=0), sample_rate_hz)[edge:]
     _, _, components_t = np.linalg.svd(filtered.T, full_matrices=False)   # rows: component time series
     best = None
@@ -305,10 +301,30 @@ def motion_signal(tracks, now_s, sample_rate_hz=SAMPLE_RATE_HZ, window_s=WINDOW_
     # The sign of a PCA component is arbitrary: make "head up" positive, as image y grows downwards
     if loading.mean() > 0:
         component = -component
-    result = _result("ruch", grid_s[edge:] - now_s, component,
+    result = _result("ruch", time_s[edge:], component,
                      f"{paths.shape[1]} punktów, składowa PCA {index + 1}", sample_rate_hz)
     result.quality *= coherence           # a rhythm only some points have is not the heartbeat
     return result
+
+
+def motion_signal(tracks, now_s, sample_rate_hz=SAMPLE_RATE_HZ, window_s=WINDOW_S):
+    """Head-motion pulse from the vertical paths of live-tracked points (see motion_pulse_from_paths):
+    keep points tracked for the whole window, resample their y to an even 30 Hz grid, then run the
+    same algorithm. None if fewer than 8 points lasted the whole window (+ FILTER_EDGE_S)."""
+    start_s = now_s - window_s - FILTER_EDGE_S
+    grid_s = np.arange(start_s, now_s + 1e-9, 1.0 / sample_rate_hz)
+    paths = []
+    for path in tracks.values():
+        if len(path) < 4 or path[0][0] > start_s + 0.05 or path[-1][0] < now_s - 1e-6:
+            continue
+        times, _, ys = np.array(path).T
+        _, y_even, _, _ = resample_uniform(times, ys, sample_rate_hz, "linear", 0.2, time_grid_s=grid_s)
+        paths.append(y_even)
+    if len(paths) < 8:
+        return None
+    paths = np.stack(paths, axis=1)                                   # (T, points)
+    edge = int(round(FILTER_EDGE_S * sample_rate_hz))
+    return motion_pulse_from_paths(paths, sample_rate_hz, time_s=grid_s - now_s, edge=edge)
 
 
 def colour_signal(times_s, rgb_means, pixel_counts, now_s, sample_rate_hz=SAMPLE_RATE_HZ, window_s=WINDOW_S):
