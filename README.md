@@ -1,21 +1,27 @@
 # Heartbeat — heart rate from video (rPPG)
 
 Remote photoplethysmography: estimating heart rate from subtle skin-colour changes in ordinary
-video, using several methods (green channel, CHROM, POS, head-motion) and fusing them.
+video. Evaluated end to end on the full UBFC-rPPG set (42 subjects, 2362 accepted 8 s windows,
+`rppg/evaluate.py`): **POS MAE 1.5 BPM (r=0.94), CHROM MAE 1.1 BPM (r=0.97)**. A head-motion
+signal was also tried as a second, independent witness to fuse with colour - measured, and found
+not to work for the front face (see Status); documented as a negative result, not hidden.
 Semester project for *Grafika i GUI* (G2UI), Wrocław University of Science and Technology.
 
 ## Status
 
 - [x] Data layer: UBFC-rPPG loading, timestamp cleaning, resampling, ROI extraction, quality-controlled windows
-- [x] rPPG methods: GREEN, CHROM, POS (`rppg/methods.py`); head-motion-based pulse
-  (`rppg.head.motion_pulse_from_paths`, ballistocardiography) on the front face too, from the
-  landmark positions MediaPipe already gives per frame - no extra tracking needed
-- [x] Fusion + evaluation (`rppg/evaluate.py`): POS (colour) + head motion fused per window
-  (`rppg.head.fuse`: the clearer signal wins, or a quality-weighted average if both agree),
-  scored against the reference with MAE, RMSE, Pearson r and Bland-Altman limits of agreement.
-  Code-complete and unit-tested on synthetic data (`tests/test_evaluate.py`); the real numbers
-  on the full UBFC-rPPG set come from running the new section of `notebooks/03_presentation.ipynb`
-  in Colab against the built cache
+- [x] rPPG methods: GREEN, CHROM, POS (`rppg/methods.py`), scored against the reference with MAE,
+  RMSE, Pearson r and Bland-Altman limits of agreement on the full UBFC-rPPG set (`rppg/evaluate.py`,
+  `notebooks/03_presentation.ipynb` section 9): **POS 1.52 BPM / r=0.94, CHROM 1.09 BPM / r=0.97**;
+  GREEN much weaker (8.88 BPM / r=0.59), as expected - it has no defence against motion/lighting
+  artefacts (section 7 of the notebook)
+- [x] Head-motion pulse (`rppg.head.motion_pulse_from_paths`, ballistocardiography) from the
+  landmark positions MediaPipe already gives per frame, tried as a second signal to fuse with
+  POS for the front face. **Measured and found not to carry a usable heart rate there**
+  (r=0.002 against the reference across all 2362 windows, vs. real optical-flow-tracked motion
+  for the back/side of the head, which does work - see below). A higher confidence score did not
+  mean a more correct reading, so it is reported (`rppg/evaluate.py`, `scripts/live_evm.py`) but
+  never allowed to override POS/GREEN
 - [ ] Multi-person tracking
 - [x] Eulerian Video Magnification (colour + motion), `rppg/evm.py`: offline (whole clip) and
   live (one frame at a time, `StreamingColorMagnifier`)
@@ -89,15 +95,14 @@ Left: camera picture with the skin mask. Right: the same picture with the pulse 
   becomes a visible sway.
 - **both** (default).
 
-Bottom: the amplified pulse averaged over the skin, and three heart-rate numbers - **ruch**
-(head motion, the same ballistocardiography as the back/side-of-head demo, from the landmark
-positions MediaPipe already tracks), **kolor** (GREEN) and the big **fuzja** number
-(`rppg.head.fuse`): the clearer of the two wins, or their quality-weighted average if both
-agree, because lighting fools the colour signal and tracking noise fools the motion signal, but
-rarely both at once.
+Bottom: the amplified pulse averaged over the skin, the heart rate (GREEN), and - for
+comparison, labelled "nieużywany" (unused) - a head-motion pulse (the same ballistocardiography
+as the back/side-of-head demo, from the landmark positions MediaPipe already tracks). It is shown
+but not trusted: measured against the full UBFC-rPPG set it turned out to be noise, not a real
+second signal (see Status and `rppg/evaluate.py`), so it never overrides the colour estimate.
 
 The EVM picture is a visualisation, not a measurement: the heart rate shown always comes from the
-rPPG pipeline (the fused ruch+kolor estimate, not the EVM pixels). Keys: SPACE pause, T mode,
+rPPG pipeline (GREEN, not the EVM pixels). Keys: SPACE pause, T mode,
 C blush / true colours, +/- gain, B auto band, M mask, Q quit.
 
 ## EVM from the back and the side of the head
