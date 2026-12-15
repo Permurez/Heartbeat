@@ -372,6 +372,7 @@ export class PulseEstimator {
       measuredFraction,
       steadyBpm: locked ? sorted[Math.floor(sorted.length / 2)] : null,
       wave: bandLimit(pulse, rate, this.s),
+      rawForehead: values.map(v => v.slice(3, 6)),   // forehead R,G,B before POS - for teacher mode only
     };
   }
 }

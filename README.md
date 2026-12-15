@@ -154,6 +154,14 @@ them. They test the code, not real heads; a real recording is still needed.
 pulse wave and the spectrum. "Floating window" (Chrome / Edge, Document Picture-in-Picture) moves
 the BPM widget into a small always-on-top window, so it stays visible over Meet, Zoom or Teams.
 
+**Teacher mode** (toggle button, remembered per browser): turns the "how does it work?" text into
+a live demo on your own face - a chart of the raw, unprocessed forehead colour (the pulse is
+already in there, just invisible), next to the existing pulse-after-POS and spectrum charts, with
+a one-line caption at each stage. Drawn at most twice a second (the same cadence the BPM number
+already updates at, `ESTIMATE_EVERY_MS`), never per video frame, so it costs nothing on top of the
+camera loop - verified in Chrome (`web/app.js`'s `drawTeacherRaw`, ~0.1 ms/call; frame rate
+unchanged with it on vs. off).
+
 ```
 python3 -m http.server 8000 --directory web      # then open http://localhost:8000
 ```

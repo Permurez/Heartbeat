@@ -8,6 +8,7 @@ const MODEL_URL = "https://storage.googleapis.com/mediapipe-models/face_landmark
 const WORK_WIDTH = 640;          // frames are analysed at this width: enough skin pixels, fast enough
 const ESTIMATE_EVERY_MS = 500;
 const ROI_COLORS = { forehead: "#ffa03c", left_cheek: "#3cc8ff", right_cheek: "#ff5ac8" };
+const CHANNEL_COLORS = ["#e05260", "#2e8b57", "#3c78ff"];   // R, G, B - teacher mode's raw-colour chart
 
 // ---------------------------------------------------------------- texts (PL / EN)
 const TEXT = {
@@ -30,6 +31,10 @@ const TEXT = {
     privacy: "Wszystko liczy się w tej karcie przeglądarki. Nic nie jest wysyłane ani zapisywane. Mierz tylko siebie: tętno to dane o zdrowiu, innej osoby nie mierz bez jej wyraźnej zgody. To nie jest wyrób medyczny.",
     cameraError: e => `Nie udało się włączyć kamerki: ${e}`, modelError: "Nie udało się wczytać modelu twarzy (potrzebny internet przy pierwszym uruchomieniu).",
     loading: "wczytuję model twarzy…",
+    teacherToggle: "Tryb nauczyciela", teacherToggleOff: "Wyłącz tryb nauczyciela",
+    teachWave: "Po metodzie POS: ruch i światło odjęte, zostaje wspólny rytm serca",
+    teachRaw: "Zanim zadziała POS: surowy kolor czoła z ostatnich 8 s (każdy kanał osobno znormalizowany) — puls już tu jest, tylko niewidoczny gołym okiem",
+    teachSpectrum: "FFT (szybka transformata Fouriera) zamienia ten rytm na częstotliwości — najwyższy pik w niebieskim paśmie to tętno",
   },
   en: {
     title: "Heart rate from your webcam", placeholder: "Turn on the camera or pick a recording. The picture never leaves your computer.",
@@ -50,6 +55,10 @@ const TEXT = {
     privacy: "Everything is computed in this browser tab. Nothing is uploaded or stored. Measure yourself only: heart rate is health data, never measure another person without their explicit consent. Not a medical device.",
     cameraError: e => `Could not start the camera: ${e}`, modelError: "Could not load the face model (needs internet the first time).",
     loading: "loading the face model…",
+    teacherToggle: "Teacher mode", teacherToggleOff: "Turn off teacher mode",
+    teachWave: "After POS: motion and light subtracted out, only the shared heartbeat rhythm remains",
+    teachRaw: "Before POS runs: raw forehead colour, last 8 s (each channel normalised on its own) — the pulse is already in here, just invisible to the eye",
+    teachSpectrum: "FFT (fast Fourier transform) turns that rhythm into frequencies — the highest peak inside the blue band is the heart rate",
   },
 };
 let lang = (navigator.language || "pl").toLowerCase().startsWith("pl") ? "pl" : "en";
@@ -63,6 +72,23 @@ function applyLanguage() {
     if (typeof value === "string") el.textContent = value;
   });
   $("lang").textContent = lang === "pl" ? "EN" : "PL";
+  updateTeacherUi();
+}
+
+/** Toggle button label + the CSS class that shows/hides the teacher captions and raw-colour chart
+ * (document.body.classList, not per-element [hidden]: one flag, CSS does the rest for free). */
+function updateTeacherUi() {
+  document.body.classList.toggle("teacher", state.teacherMode);
+  const button = $("teacher");
+  button.textContent = t(state.teacherMode ? "teacherToggleOff" : "teacherToggle");
+  button.setAttribute("aria-pressed", String(state.teacherMode));
+}
+
+function toggleTeacherMode() {
+  state.teacherMode = !state.teacherMode;
+  writeTeacherModePreference(state.teacherMode);
+  updateTeacherUi();
+  showResult();           // redraw (or clear) the raw-colour chart immediately, don't wait ~0.5 s
 }
 
 // ---------------------------------------------------------------- page elements
@@ -75,7 +101,23 @@ const state = {
   landmarker: null, stream: null, running: false, isCamera: false,
   estimator: new PulseEstimator(), result: null, lastEstimateMs: 0,
   frames: 0, fpsSince: performance.now(), fps: 0, lastBeatMs: 0, brightness: NaN, clipped: NaN, faceFound: false,
+  teacherMode: readTeacherModePreference(),
 };
+
+// Remembered per browser only (no server, no account) - a per-viewer convenience, not data that
+// needs to survive or be shared, so plain localStorage is the right tool (not a backend capability).
+function readTeacherModePreference() {
+  try {
+    return localStorage.getItem("heartbeatTeacherMode") === "1";
+  } catch {
+    return false;                 // private browsing / storage blocked: default off, nothing breaks
+  }
+}
+function writeTeacherModePreference(on) {
+  try {
+    localStorage.setItem("heartbeatTeacherMode", on ? "1" : "0");
+  } catch { /* ignore: a remembered toggle is a nicety, not a requirement */ }
+}
 
 // ---------------------------------------------------------------- start / stop
 async function loadModel() {
@@ -266,6 +308,28 @@ function drawWave(canvas, wave) {
   ctx.stroke();
 }
 
+/** Teacher mode only (showResult's 2/s cadence, never per frame - see state.teacherMode):
+ * the forehead's raw R, G, B over the last 8 s, each channel scaled to its own min/max so its
+ * shape is visible despite the three channels sitting at very different brightness levels. */
+function drawTeacherRaw(canvas, rawForehead) {
+  const { ctx, w, h, dpr } = sizeCanvas(canvas);
+  ctx.clearRect(0, 0, w, h);
+  if (!rawForehead) return;
+  const top = 6 * dpr, bottom = h - 6 * dpr;
+  for (let channel = 0; channel < 3; channel++) {
+    const series = rawForehead.map(sample => sample[channel]);
+    const min = Math.min(...series), range = Math.max(Math.max(...series) - min, 1e-6);
+    ctx.strokeStyle = CHANNEL_COLORS[channel];
+    ctx.lineWidth = 1.5 * dpr;
+    ctx.beginPath();
+    series.forEach((v, i) => {
+      const x = (i / (series.length - 1)) * w, y = bottom - ((v - min) / range) * (bottom - top);
+      i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+    });
+    ctx.stroke();
+  }
+}
+
 function drawSpectrum(result) {
   const { ctx, w, h, dpr } = sizeCanvas($("spectrum"));
   ctx.clearRect(0, 0, w, h);
@@ -319,6 +383,9 @@ function showResult() {
   }
   drawWave(widgetEl("wave"), r?.wave);
   drawSpectrum(r);
+  // Gated on state.teacherMode: skipped entirely when off, and even when on this only runs at
+  // showResult's ~2/s cadence (set by ESTIMATE_EVERY_MS), never per video frame - see processFrame.
+  if (state.teacherMode) drawTeacherRaw($("teacherRaw"), r?.rawForehead);
 }
 
 function showStatus() {
@@ -384,6 +451,7 @@ $("startCamera").addEventListener("click", startCamera);
 $("fileInput").addEventListener("change", e => e.target.files[0] && startFile(e.target.files[0]));
 $("stop").addEventListener("click", stop);
 $("pip").addEventListener("click", openPip);
+$("teacher").addEventListener("click", toggleTeacherMode);
 $("lang").addEventListener("click", () => { lang = lang === "pl" ? "en" : "pl"; applyLanguage(); showResult(); });
 window.addEventListener("resize", showResult);
 applyLanguage();

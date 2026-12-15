@@ -50,11 +50,22 @@
       </div>
       <div class="quality" id="quality" data-i18n="waiting">czekam na twarz…</div>
       <canvas id="wave" class="wave" aria-label="pulse wave"></canvas>
+      <p class="teacher-caption" data-i18n="teachWave">Po metodzie POS: ruch i światło odjęte, zostaje wspólny rytm serca</p>
     </div>
-    <button id="pip" class="ghost" type="button" data-i18n="pip">Pływające okno nad wideorozmową</button>
+    <div class="teacher-row">
+      <button id="pip" class="ghost" type="button" data-i18n="pip">Pływające okno nad wideorozmową</button>
+      <button id="teacher" class="ghost" type="button" aria-pressed="false" data-i18n="teacherToggle">Tryb nauczyciela</button>
+    </div>
+
+    <section class="teacher-panel" id="teacherPanel">
+      <p class="teacher-caption" data-i18n="teachRaw">Zanim zadziała POS: surowy kolor czoła z ostatnich 8 s (każdy kanał osobno znormalizowany) — puls już tu jest, tylko niewidoczny gołym okiem</p>
+      <canvas id="teacherRaw" class="teacher-chart" aria-label="raw forehead colour"></canvas>
+      <p class="teacher-legend"><span class="swatch r"></span>R <span class="swatch g"></span>G <span class="swatch b"></span>B</p>
+    </section>
 
     <h2 data-i18n="spectrumTitle">Widmo sygnału (ostatnie 8 s)</h2>
     <canvas id="spectrum" class="spectrum" aria-label="spectrum"></canvas>
+    <p class="teacher-caption" data-i18n="teachSpectrum">FFT (szybka transformata Fouriera) zamienia ten rytm na częstotliwości — najwyższy pik w niebieskim paśmie to tętno</p>
 
     <details class="how">
       <summary data-i18n="howTitle">Jak to działa?</summary>
