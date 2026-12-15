@@ -1,5 +1,7 @@
 # Heartbeat — heart rate from video (rPPG)
 
+**Try it live: https://permurez.github.io/Heartbeat/** — heart rate from your own webcam, in the browser, no install.
+
 Remote photoplethysmography: estimating heart rate from subtle skin-colour changes in ordinary
 video. Evaluated end to end on the full UBFC-rPPG set (42 subjects, 2362 accepted 8 s windows,
 `rppg/evaluate.py`): **POS MAE 1.5 BPM (r=0.94), CHROM MAE 1.1 BPM (r=0.97)**. A head-motion
@@ -33,8 +35,9 @@ Semester project for *Grafika i GUI* (G2UI), Wrocław University of Science and 
   pulse from the head's ballistocardiographic jolt (PCA of ~150 tracked points) and from the visible
   skin (neck, ears, cheek, POS), the clearer one wins. Tested on synthetic clips only
   (`scripts/make_head_clips.py`): the repo has no real recordings of these views
-- [x] Browser app (`web/`): heart rate from your own webcam during a video call, computed entirely
-  in the browser (MediaPipe Tasks + POS in JavaScript), floating always-on-top BPM window
+- [x] Browser app (`web/`), **live at https://permurez.github.io/Heartbeat/** (GitHub Pages):
+  heart rate from your own webcam during a video call, computed entirely in the browser
+  (MediaPipe Tasks + POS in JavaScript), floating always-on-top BPM window
 - [ ] GUI (live preview, per-face BPM, signal plots, EVM view)
 
 ## Data pipeline
@@ -144,6 +147,9 @@ There are no real recordings of these views in the repo (UBFC-rPPG films faces f
 them. They test the code, not real heads; a real recording is still needed.
 
 ## Browser app: heart rate during a video call
+
+**Live, no setup: https://permurez.github.io/Heartbeat/** (deployed from `web/` by
+`.github/workflows/pages.yml` on every push that touches it).
 
 `web/` is a static page: open it, allow the camera, and after 8 s it shows your heart rate, the
 pulse wave and the spectrum. "Floating window" (Chrome / Edge, Document Picture-in-Picture) moves
