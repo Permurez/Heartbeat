@@ -1,5 +1,5 @@
 """Per-window evaluation of rPPG methods against the reference PPG, plus the head-motion
-pulse and its fusion with POS (ballistocardiography + skin colour; see rppg.head).
+pulse measured the same way as rppg.head does for the back/side of the head.
 
 GREEN/CHROM/POS run on one combined colour trace: every cached ROI (forehead + 2 cheeks)
 normalised by its own mean over the window, then averaged - the "average of 3 ROIs" of
@@ -10,6 +10,17 @@ The motion pulse reuses rppg.head.motion_pulse_from_paths directly on the landma
 positions already cached per frame (rppg.roi.MOTION_LANDMARKS): MediaPipe gives the same
 point id in every frame, so no re-tracking (unlike the optical-flow tracker head.py uses
 for the back/side of the head) is needed to get a (T, points) array of paths.
+
+Measured on the full UBFC-rPPG set (see notebooks/03_presentation.ipynb, section 9): this
+motion signal does NOT fuse usefully with POS here, unlike the back/side of the head. There,
+head.py tracks ~150 points by optical flow on real texture (hair, skin), a genuine physical
+measurement. Here the points are MediaPipe's *semantic* landmark predictions (e.g. "left eye
+corner"); their frame-to-frame jitter is model-inference noise, not head motion, and it can
+look deceptively periodic - pearsonr(motion_bpm, reference) is ~0 across 2362 windows, and
+raising the quality bar (rppg.head.pulse_quality's share-of-spectral-power score) makes
+accuracy *worse*, not better (confidently-wrong beats correctly-uncertain). So fused_bpm
+below is colour-only for the front face: motion_bpm/motion_quality are still computed and
+reported, to make this finding visible, but never allowed to override POS.
 
 Reads only the cache built by rppg.pipeline (cache/*.npz, windows.csv); never touches video.
 """
@@ -24,8 +35,6 @@ from .groundtruth import bandpass, hr_spectral
 from .methods import chrom, green, pos
 from .pipeline import load_subject, resample_subject
 
-FRONT_PREFER = "kolor"   # colour is trusted first when motion and colour are equally clear,
-                         # same choice as rppg.head.VIEWS["przod"]
 METHOD_COLUMNS = ("green_bpm", "chrom_bpm", "pos_bpm", "motion_bpm", "fused_bpm")
 
 
@@ -38,7 +47,8 @@ def combined_rgb(rgb_per_roi):
 
 def evaluate_window(res, cfg, window_start_s, window_end_s):
     """One window of a resampled subject (rppg.pipeline.resample_subject) -> dict of BPM
-    estimates: green, chrom, pos, motion, fused (pos + motion, rppg.head.fuse), plus
+    estimates: green, chrom, pos, motion (diagnostic only, see module docstring), and fused
+    (= pos: motion is measured but never allowed to override it, for the reasons above), plus
     pos_quality/motion_quality and fused_source. motion_* is NaN when fewer than 8 landmark
     paths are usable (see rppg.head.motion_pulse_from_paths)."""
     in_window = (res["timestamps_s"] >= window_start_s) & (res["timestamps_s"] < window_end_s)
@@ -54,19 +64,16 @@ def evaluate_window(res, cfg, window_start_s, window_end_s):
     # (same order, same fixed 42-180 BPM band) - head.pulse_quality expects that.
     pos_waveform = head.bandpass(pos(rgb, sample_rate_hz), sample_rate_hz)
     pos_bpm, pos_quality, _, _ = head.pulse_quality(pos_waveform, sample_rate_hz)
-    colour = head.SignalResult("kolor", None, None, None, None, pos_bpm, pos_quality, "POS")
 
     paths_y = res["motion_xy"][in_window][:, :, 1]
     motion = head.motion_pulse_from_paths(paths_y, sample_rate_hz)
 
-    fused = head.fuse(motion, colour, prefer=FRONT_PREFER)
     return {
         "green_bpm": green_bpm, "chrom_bpm": chrom_bpm,
         "pos_bpm": pos_bpm, "pos_quality": pos_quality,
         "motion_bpm": motion.heart_rate_bpm if motion else float("nan"),
         "motion_quality": motion.quality if motion else float("nan"),
-        "fused_bpm": fused.heart_rate_bpm if fused else float("nan"),
-        "fused_source": fused.source if fused else "",
+        "fused_bpm": pos_bpm, "fused_source": "kolor",
     }
 
 

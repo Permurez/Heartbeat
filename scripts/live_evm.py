@@ -13,11 +13,12 @@ One window, three parts:
                              (shown as a red blush; key C switches to the pulse's true colours)
               ruch           motion x20: the tiny nod of the head with every heartbeat (blood
                              pumped up the neck arteries) becomes a visible sway
-    bottom  the pulse layer averaged over the face, last 8 s (= the "heartbeat line"), and the
-            heart rate: GREEN colour (live_demo2.py) and head motion (rppg/head.py, the same
-            ballistocardiography used for the back/side of the head) are measured separately and
-            fused (rppg.head.fuse) into one more trustworthy number, because the two can be fooled
-            by different things (lighting vs. tracking noise) and rarely both at once
+    bottom  the pulse layer averaged over the face, last 8 s (= the "heartbeat line"), the heart
+            rate (GREEN colour, live_demo2.py), and - for comparison - a head-motion pulse (the
+            same ballistocardiography as the back/side of the head, rppg/head.py) measured but
+            NOT trusted: on the full UBFC-rPPG set it turned out to be noise, not a real second
+            signal (see rppg/evaluate.py and notebooks/03_presentation.ipynb, section 9) - shown
+            anyway, because that is itself worth seeing
 
 What happens to every frame (rppg/evm.py):
 
@@ -212,9 +213,9 @@ class LiveEvm:
         self.signal = GreenSignal()                 # rPPG: green of 3 skin regions, last 9 s
         self.motion_signal = MotionSignal()         # independent check: head motion, last 9 s
         self.analysis = None
-        self.motion_result = None                   # head.SignalResult or None
+        self.motion_result = None                   # head.SignalResult or None (shown, not trusted - see update_fusion)
         self.colour_result = None                   # head.SignalResult or None
-        self.fused = None                           # head.PulseEstimate or None
+        self.fused = None                           # == self.colour_result once available
         self.last_analysis_s = -1e9
         self.wave = deque()                         # (time_s, mean pulse layer over the face)
         self.previous_face = None                   # (time_s, centre_px, face_width_px) for the motion check
@@ -274,16 +275,22 @@ class LiveEvm:
             self.set_band(max(0.5, heart_rate_hz - BAND_HALF_WIDTH_HZ), heart_rate_hz + BAND_HALF_WIDTH_HZ)
 
     def update_fusion(self):
-        """Colour (GREEN) and head motion, measured and scored the same way (head.pulse_quality),
-        combined into one estimate (head.fuse): a genuine second witness, unlike the EVM picture
-        itself, which only visualises the colour estimate (see the module docstring)."""
+        """Colour (GREEN) and head motion, measured and scored the same way (head.pulse_quality).
+
+        Measured on the full UBFC-rPPG set (rppg/evaluate.py, notebooks/03_presentation.ipynb
+        section 9): unlike the back/side of the head (rppg.head, optical flow on real texture),
+        this motion signal - MediaPipe's *semantic* landmark predictions - does not carry a
+        usable heart rate: pearsonr(motion, reference) ~ 0 over 2362 windows, and a higher
+        head.pulse_quality score does not mean a more correct one (confidently-wrong beats
+        correctly-uncertain). So it is shown (ruch, for transparency - this is a real, if
+        negative, finding) but never allowed to override colour: self.fused is colour-only."""
         self.motion_result = self.motion_signal.analyze()
         self.colour_result = None
         if self.analysis is not None:
             colour_bpm, colour_quality, _, _ = head.pulse_quality(self.analysis.mean_filtered, head.SAMPLE_RATE_HZ)
             self.colour_result = head.SignalResult("kolor", None, None, None, None,
                                                    colour_bpm, colour_quality, "GREEN")
-        self.fused = head.fuse(self.motion_result, self.colour_result, prefer="kolor")
+        self.fused = self.colour_result
 
     def set_band(self, low_hz, high_hz):
         self.magnifier.set_band(self.sample_rate_hz, low_hz, high_hz)
@@ -388,16 +395,15 @@ class LiveEvm:
             put_text(strip, "zbieram sygnał...", (result_x, 50), 0.6, GREY)
             put_text(strip, f"{seconds:.0f} / 8 s", (result_x, 85), 0.6, GREY)
         else:
-            clear = self.fused.is_clear
+            clear = self.fused.quality >= head.MIN_QUALITY
             put_text(strip, f"{self.fused.heart_rate_bpm:.0f} BPM", (result_x, 40), 1.6, (90, 90, 255) if clear else GREY)
-            put_text(strip, f"fuzja ruch+kolor ({self.fused.source})" if clear else "sygnał słaby - wynik niepewny",
+            put_text(strip, "tętno z kamery (rPPG, metoda GREEN)" if clear else "pik słaby - wynik niepewny",
                      (result_x, 70), 0.4, GREY if clear else YELLOW)
-            ruch = (f"ruch: {self.motion_result.heart_rate_bpm:.0f} BPM (jakość {self.motion_result.quality:.2f})"
+            ruch = (f"ruch (nieużywany*): {self.motion_result.heart_rate_bpm:.0f} BPM"
                    if self.motion_result else "ruch: za mało śledzonych punktów")
-            kolor = (f"kolor: {self.colour_result.heart_rate_bpm:.0f} BPM (jakość {self.colour_result.quality:.2f})"
-                    if self.colour_result else "kolor: brak danych")
             put_text(strip, ruch, (result_x, 95), 0.4, GREY)
-            put_text(strip, kolor, (result_x, 118), 0.4, GREY)
+            put_text(strip, "*zmierzone na UBFC-rPPG: szum punktów MediaPipe, nie bije się z pulsem",
+                     (result_x, 118), 0.35, GREY)
         put_text(strip, "SPACJA pauza · T tryb · C kolor rumieńca/prawdziwy · +/- wzmocnienie · B pasmo · M maska · Q wyjście",
                  (plot_x0, WAVE_H - 3), 0.4, GREY, anchor="bottom-left")
         return strip

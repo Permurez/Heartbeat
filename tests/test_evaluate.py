@@ -1,5 +1,5 @@
-"""Per-window evaluation (rppg/evaluate.py): GREEN/CHROM/POS, the head-motion pulse and
-their fusion, on synthetic resampled-subject data (no real video, no cache needed)."""
+"""Per-window evaluation (rppg/evaluate.py): GREEN/CHROM/POS and the head-motion pulse,
+on synthetic resampled-subject data (no real video, no cache needed)."""
 import numpy as np
 import pandas as pd
 import pytest
@@ -48,12 +48,14 @@ def test_combined_rgb_averages_normalised_rois():
 
 
 def test_evaluate_window_pos_and_motion_find_the_heart_rate():
+    # Both signals are measured and reported; fused is colour-only regardless (see module
+    # docstring: on real UBFC-rPPG data the motion signal does not fuse usefully with POS).
     cfg = Config()
     result = evaluate_window(make_res(), cfg, 0.0, N_SAMPLES / SAMPLE_RATE_HZ)
     assert abs(result["pos_bpm"] - HEART_RATE_BPM) < 4.0
     assert abs(result["motion_bpm"] - HEART_RATE_BPM) < 4.0
-    assert abs(result["fused_bpm"] - HEART_RATE_BPM) < 4.0
-    assert result["fused_source"] == "ruch + kolor"
+    assert result["fused_bpm"] == pytest.approx(result["pos_bpm"])
+    assert result["fused_source"] == "kolor"
 
 
 def test_evaluate_window_falls_back_to_pos_without_enough_motion_points():
