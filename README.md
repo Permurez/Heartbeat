@@ -24,7 +24,6 @@ Semester project for *Grafika i GUI* (G2UI), Wrocław University of Science and 
   for the back/side of the head, which does work - see below). A higher confidence score did not
   mean a more correct reading, so it is reported (`rppg/evaluate.py`, `scripts/live_evm.py`) but
   never allowed to override POS/GREEN
-- [ ] Multi-person tracking
 - [x] Eulerian Video Magnification (colour + motion), `rppg/evm.py`: offline (whole clip) and
   live (one frame at a time, `StreamingColorMagnifier`)
 - [x] Live EVM demo (`./evm.sh`, `scripts/live_evm.py`): the face flushes and pales (colour x80) and
